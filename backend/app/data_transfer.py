@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session, joinedload
 
 from .events_logic import MAX_INTERVAL, UNITS, start_year_problem
 from .models import Event, EventType, Person
-from .schemas import EventInput
+from .schemas import MAX_ADVANCE_DAYS, EventInput
 
-CSV_COLUMNS = ["name", "type", "month", "day", "year", "notes", "notify", "address"]
+CSV_COLUMNS = ["name", "type", "month", "day", "year", "notes", "notify", "address", "advance_days"]
 MAX_NAME_LENGTH = 100
 MAX_ADDRESS_LENGTH = 500
 MAX_TYPE_LENGTH = 64
@@ -43,6 +43,7 @@ class ParsedEvent:
     year: Optional[int]
     notes: Optional[str]
     notify: bool
+    advance_days: Optional[int] = None
     # Which vCard property the date came from (CardDAV sync only).
     source_key: Optional[str] = None
 
@@ -109,6 +110,7 @@ def export_json(people: list[Person], event_types: list[EventType]) -> str:
                         "year": event.year if event.year_known else None,
                         "notes": event.notes,
                         "notify": event.notify,
+                        "advance_days": event.advance_days,
                     }
                     for event in person.events
                 ],
@@ -135,6 +137,7 @@ def export_csv(people: list[Person]) -> str:
                     event.notes or "",
                     "true" if event.notify else "false",
                     person.address or "",
+                    event.advance_days or "",
                 ]
             )
     # BOM so Excel opens the file as UTF-8 instead of guessing a code page.
@@ -180,7 +183,19 @@ def _clean_text(value, limit: int, label: str) -> Optional[str]:
     return text
 
 
-def _build_event(type_name, month, day, year, notes, notify) -> ParsedEvent:
+def _parse_advance_days(value) -> Optional[int]:
+    if value is None or not str(value).strip():
+        return None
+    try:
+        days = int(str(value).strip())
+    except ValueError:
+        days = 0
+    if not 1 <= days <= MAX_ADVANCE_DAYS:
+        raise ValueError(f"advance_days must be a number from 1 to {MAX_ADVANCE_DAYS}, got {value!r}")
+    return days
+
+
+def _build_event(type_name, month, day, year, notes, notify, advance_days=None) -> ParsedEvent:
     type_name = _clean_text(type_name, MAX_TYPE_LENGTH, "type")
     notes = _clean_text(notes, 10000, "notes")
     try:
@@ -190,7 +205,7 @@ def _build_event(type_name, month, day, year, notes, notify) -> ParsedEvent:
     except (TypeError, ValueError):
         raise ValueError("month, day and year must be numbers") from None
     month, day, year = _validate_date(month, day, year)
-    return ParsedEvent(type_name, month, day, year, notes, _parse_bool(notify))
+    return ParsedEvent(type_name, month, day, year, notes, _parse_bool(notify), _parse_advance_days(advance_days))
 
 
 def _split_date(value: str) -> tuple[str, str, Optional[str]]:
@@ -229,7 +244,10 @@ def parse_csv(text: str) -> ParsedFile:
             if not (month or "").strip() and not (day or "").strip() and has_date:
                 month, day, year = _split_date(cell(row, "date") or "")
             address = _clean_text(cell(row, "address"), MAX_ADDRESS_LENGTH, "address")
-            parsed.add(name, _build_event(cell(row, "type"), month, day, year, cell(row, "notes"), cell(row, "notify")))
+            event = _build_event(
+                cell(row, "type"), month, day, year, cell(row, "notes"), cell(row, "notify"), cell(row, "advance_days")
+            )
+            parsed.add(name, event)
             parsed.add_address(name, address)
         except ValueError as e:
             parsed.reject(f"Row {line}: {e}")
@@ -287,6 +305,7 @@ def parse_json(text: str) -> ParsedFile:
                         event.get("year"),
                         event.get("notes"),
                         event.get("notify"),
+                        event.get("advance_days"),
                     ),
                 )
                 parsed.add_address(name, address)
@@ -525,6 +544,7 @@ def apply_import(db: Session, user_id: int, parsed: ParsedFile) -> ImportResult:
                     year_known=event.year is not None,
                     notes=event.notes,
                     notify=event.notify,
+                    advance_days=event.advance_days,
                 )
             )
             result.events_added += 1

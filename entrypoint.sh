@@ -12,7 +12,7 @@ chmod o+w /dev/stdout /dev/stderr
 
 echo "Running database migrations..."
 cd /app/backend
-su-exec "$PUID:$PGID" alembic upgrade head
+su-exec "$PUID:$PGID" alembic upgrade heads
 
 echo "Starting Candlr (frontend :4258, backend 127.0.0.1:${BACKEND_PORT})..."
 exec su-exec "$PUID:$PGID" supervisord -n -c /etc/supervisor/conf.d/candlr.conf

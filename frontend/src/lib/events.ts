@@ -10,6 +10,7 @@ export type EventOut = {
   year_known: boolean;
   notes: string | null;
   notify: boolean;
+  advance_days: number | null;
   days_until: number;
   days_since: number;
 };

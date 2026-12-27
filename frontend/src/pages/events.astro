@@ -216,6 +216,17 @@ const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
             {m.events_notify()}
           </label>
 
+          <div>
+            <label class="flex items-center gap-2 text-sm font-medium cursor-pointer">
+              <input type="checkbox" class="toggle" id="form-advance" />
+              {m.events_advance()}
+            </label>
+            <div id="form-advance-days-field" class="hidden mt-2">
+              <label class="label" for="form-advance-days">{m.events_advance_days()}</label>
+              <input id="form-advance-days" class="input" type="number" min="1" max="180" step="1" value="14" />
+            </div>
+          </div>
+
         </div>
 
         <div id="form-image-fields" class="pt-3 border-t">
@@ -625,6 +636,27 @@ import { cardBellHtml } from "../lib/reminders.js";
     const formCadenceHint = document.getElementById("form-cadence-hint");
     const formNotes = document.getElementById("form-notes");
     const formNotify = document.getElementById("form-notify");
+    const formAdvance = document.getElementById("form-advance");
+    const formAdvanceDays = document.getElementById("form-advance-days");
+    const formAdvanceDaysField = document.getElementById("form-advance-days-field");
+    const DEFAULT_ADVANCE_DAYS = 14;
+    const MAX_ADVANCE_DAYS = 180;
+
+    function setAdvance(days) {
+      formAdvance.checked = Boolean(days);
+      formAdvanceDays.value = String(days || DEFAULT_ADVANCE_DAYS);
+      formAdvanceDaysField.classList.toggle("hidden", !days);
+    }
+    formAdvance.addEventListener("change", () => formAdvanceDaysField.classList.toggle("hidden", !formAdvance.checked));
+
+    function advanceDaysValue() {
+      if (!formAdvance.checked) return null;
+      const days = Number(formAdvanceDays.value);
+      if (!Number.isInteger(days) || days < 1 || days > MAX_ADVANCE_DAYS) {
+        throw new Error(m.events_advance_invalid({ max: MAX_ADVANCE_DAYS }));
+      }
+      return days;
+    }
     const formImageFields = document.getElementById("form-image-fields");
     const formImagePreview = document.getElementById("form-image-preview");
     const formImagePreviewImg = document.getElementById("form-image-preview-img");
@@ -676,6 +708,7 @@ import { cardBellHtml } from "../lib/reminders.js";
       formYearUnknown.checked = false;
       formNotes.value = "";
       formNotify.checked = true;
+      setAdvance(null);
       syncCadence();
       formImageFile.value = "";
       formImageUrl.value = "";
@@ -719,7 +752,7 @@ import { cardBellHtml } from "../lib/reminders.js";
         setFormImagePreview(null);
         draftEvents = context.person.events.map((ev) => ({
           id: ev.id, event_type_id: ev.event_type.id, month: ev.month, day: ev.day,
-          year: ev.year, year_known: ev.year_known, notes: ev.notes, notify: ev.notify,
+          year: ev.year, year_known: ev.year_known, notes: ev.notes, notify: ev.notify, advance_days: ev.advance_days,
         }));
         selectedEventIndex = Math.max(0, draftEvents.findIndex((ev) => ev.id === context.event?.id));
         formDatePicker.classList.toggle("hidden", draftEvents.length < 2);
@@ -729,7 +762,14 @@ import { cardBellHtml } from "../lib/reminders.js";
           button.className = "btn-secondary text-xs";
           button.textContent = `${index + 1}. ${ev.event_type.name}`;
           button.addEventListener("click", () => {
-            draftEvents[selectedEventIndex] = { id: draftEvents[selectedEventIndex].id, ...eventPayload() };
+            try {
+              draftEvents[selectedEventIndex] = { id: draftEvents[selectedEventIndex].id, ...eventPayload() };
+            } catch (e) {
+              formError.textContent = e.message;
+              formError.classList.remove("hidden");
+              return;
+            }
+            formError.classList.add("hidden");
             selectedEventIndex = index;
             showDraftEvent();
           });
@@ -754,6 +794,7 @@ import { cardBellHtml } from "../lib/reminders.js";
       formYear.disabled = !ev.year_known;
       formNotes.value = ev.notes ?? "";
       formNotify.checked = ev.notify ?? true;
+      setAdvance(ev.advance_days);
       syncCadence();
       [...formDateButtons.children].forEach((button, index) => {
         button.setAttribute("aria-pressed", String(index === selectedEventIndex));
@@ -879,6 +920,7 @@ import { cardBellHtml } from "../lib/reminders.js";
         year_known: !formYearUnknown.checked,
         notes: formNotes.value.trim() || null,
         notify: formNotify.checked,
+        advance_days: advanceDaysValue(),
       };
     }
 

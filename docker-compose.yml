@@ -1,6 +1,6 @@
 services:
   candlr:
-    image: bellamy/candlr:latest
+    image: ghcr.io/axordotnet/candlr:latest
     container_name: candlr
     restart: unless-stopped
     ports:

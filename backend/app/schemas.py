@@ -176,6 +176,10 @@ class EventTypeReorder(BaseModel):
     ids: list[int]
 
 
+# Longest notice an advance reminder can give.
+MAX_ADVANCE_DAYS = 180
+
+
 class EventInput(BaseModel):
     event_type_id: int
     month: int = Field(ge=1, le=12)
@@ -184,6 +188,7 @@ class EventInput(BaseModel):
     year_known: bool = True
     notes: Optional[str] = Field(default=None, max_length=10000)
     notify: bool = True
+    advance_days: Optional[int] = Field(default=None, ge=1, le=MAX_ADVANCE_DAYS)
 
     @model_validator(mode="after")
     def _validate_date(self):
@@ -207,6 +212,7 @@ class EventOut(BaseModel):
     year_known: bool
     notes: Optional[str]
     notify: bool
+    advance_days: Optional[int] = None
     days_until: int
     days_since: int
 
