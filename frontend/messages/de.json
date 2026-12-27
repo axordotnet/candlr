@@ -539,5 +539,11 @@
   "shared_failed": "Freigabe konnte nicht aktualisiert werden",
   "shared_notes": "Notizen",
   "demo_banner": "Demomodus: Einige Aktionen und Einstellungen sind deaktiviert.",
-  "demo_unavailable": "Im Demomodus nicht verfügbar."
+  "demo_unavailable": "Im Demomodus nicht verfügbar.",
+  "events_advance": "Im Voraus erinnern, um ein Geschenk vorzubereiten",
+  "events_advance_days": "Tage vorher",
+  "events_advance_invalid": "Wähle eine Anzahl von Tagen zwischen 1 und {max}",
+  "reminders_advance": "Vorab-Erinnerung: {days} Tage vorher",
+  "reminders_advance_one": "Vorab-Erinnerung: 1 Tag vorher",
+  "about_link_fork": "Quellcode dieser geänderten Version"
 }

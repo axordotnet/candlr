@@ -269,6 +269,9 @@ class Event(Base):
     notes = Column(Text, nullable=True)
     # Whether this date should trigger a reminder.
     notify = Column(Boolean, nullable=False, default=True)
+    # Also remind this many days before, to leave time to prepare a gift.
+    # Null means no advance reminder. Independent from `notify`.
+    advance_days = Column(Integer, nullable=True)
     # Which vCard property a synced date came from ("BDAY#0", "ANNIVERSARY#0"),
     # so the next sync updates it in place. Null for dates added by hand.
     source_key = Column(String, nullable=True)
@@ -299,12 +302,13 @@ class Event(Base):
 
 class ReminderDelivery(Base):
     __tablename__ = "reminder_deliveries"
-    __table_args__ = (UniqueConstraint("event_id", "occurrence_date", "channel", name="uq_reminder_occurrence_channel"),)
+    __table_args__ = (UniqueConstraint("event_id", "occurrence_date", "channel", "kind", name="uq_reminder_occurrence_channel"),)
 
     id = Column(Integer, primary_key=True)
     event_id = Column(Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
     occurrence_date = Column(Date, nullable=False)
     channel = Column(String, nullable=False)
+    kind = Column(String(10), nullable=False, default="day", server_default="day")  # day | advance
     attempts = Column(Integer, nullable=False, default=0)
     next_attempt_at = Column(DateTime, nullable=True)
     sent_at = Column(DateTime, nullable=True)

@@ -1,3 +1,13 @@
+> **Modified version of Candlr.** This repository is a personal fork of [ellite/candlr](https://github.com/ellite/candlr), created by Miguel Ribeiro and its contributors, under the same GPLv3 license. The original author neither maintains nor supports it, so please don't report problems with this version to them.
+>
+> Changes:
+>
+> - **December 27, 2026**: advance reminders, enabled per date, 1 to 180 days ahead; reminder texts in French; accented titles accepted by ntfy; `ghcr.io/axordotnet/candlr` image built automatically.
+>
+> To switch from Candlr to this version, back up your `data/` folder, change the image to `ghcr.io/axordotnet/candlr:latest` and keep the same folder. Going back to the original image requires restoring that backup.
+
+---
+
 <div align="center">
   <img src="frontend/public/branding/symbol-v2.png" alt="Candlr Logo" width="120" />
   <h1>Candlr</h1>
@@ -105,14 +115,14 @@ Password: demo
 
 - [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/)
 
-> Images are hosted on **Docker Hub** (`bellamy/candlr`). A mirror is also available on GHCR (`ghcr.io/ellite/candlr`) if you prefer.
+> The image of this fork is hosted on GHCR: `ghcr.io/axordotnet/candlr`.
 
 ### Docker Compose
 
 1. Download the compose file:
 
 ```bash
-curl -o docker-compose.yml https://raw.githubusercontent.com/ellite/candlr/main/docker-compose.yml
+curl -o docker-compose.yml https://raw.githubusercontent.com/axordotnet/candlr/main/docker-compose.yml
 ```
 
 2. Generate a secret key and set it in `docker-compose.yml`:
@@ -128,7 +138,7 @@ openssl rand -hex 32
 ```yaml
 services:
   candlr:
-    image: bellamy/candlr:latest
+    image: ghcr.io/axordotnet/candlr:latest
     container_name: candlr
     restart: unless-stopped
     ports:
@@ -160,7 +170,7 @@ docker run -d \
   -e SECRET_KEY="$(openssl rand -hex 32)" \
   -e TIMEZONE=America/New_York \
   -v ./data:/app/backend/data \
-  bellamy/candlr:latest
+  ghcr.io/axordotnet/candlr:latest
 ```
 
 ### First Setup
@@ -260,9 +270,9 @@ This is a breaking change for instances where a ntfy, Discord or Gotify server, 
 
 ## Notifications
 
-Each account can configure its own notification channels from the settings page, plus what time of day to be notified (always on the day itself) and, per date, whether to notify for it at all. The reminder worker checks every minute in `TIMEZONE` and sends one message per enabled date on every enabled channel. It catches up later the same day after downtime, but does not send reminders from previous days. Delivery history in SQLite prevents routine repeat sends across restarts; failed channels retry after 5, 10, 20, 40, then 60 minutes, only while still eligible that day. A crash after a provider accepts a message but before success is recorded can still cause a duplicate. Web push follows the existing channel behavior: delivery to any subscribed device counts as channel success.
+Each account can configure its own notification channels from the settings page, plus what time of day to be notified (on the day itself, and optionally a chosen number of days ahead) and, per date, whether to notify for it at all. The reminder worker checks every minute in `TIMEZONE` and sends one message per enabled date on every enabled channel. It catches up later the same day after downtime, but does not send reminders from previous days. Delivery history in SQLite prevents routine repeat sends across restarts; failed channels retry after 5, 10, 20, 40, then 60 minutes, only while still eligible that day. A crash after a provider accepts a message but before success is recorded can still cause a duplicate. Web push follows the existing channel behavior: delivery to any subscribed device counts as channel success.
 
-Docker starts the worker automatically under supervisord after migrations. For local development, run `alembic upgrade head`, then `python -m app.reminders` from `backend/` alongside the API and frontend.
+Docker starts the worker automatically under supervisord after migrations. For local development, run `alembic upgrade heads`, then `python -m app.reminders` from `backend/` alongside the API and frontend.
 
 - **Email** and **device (browser push)** need instance-wide setup (below) before any account can use them. Everything else is entirely self-serve from the settings page.
 - **ntfy**, **Discord**, **Telegram**, **Pushover**, and **Gotify** need nothing from you as the admin; each user pastes in their own topic/webhook/bot/app details.
@@ -314,7 +324,7 @@ The backend API is internal-only and not exposed outside the container.
 cp .env.example .env   # in the repo root - then edit .env, at minimum set SECRET_KEY
 cd backend
 pip install -r requirements.txt
-alembic upgrade head
+alembic upgrade heads
 uvicorn app.main:app --reload --port 8000
 ```
 

@@ -1,4 +1,4 @@
-"""Durable, same-day reminders. Run one worker with python -m app.reminders."""
+"""Durable reminders, on the day and (optionally) ahead of it. Run one worker with python -m app.reminders."""
 import logging
 import signal
 from datetime import datetime, timedelta, timezone
@@ -11,9 +11,10 @@ from sqlalchemy.exc import IntegrityError
 from . import carddav
 from .config import settings
 from .database import SessionLocal
-from .events_logic import elapsed, occurs_on
+from .events_logic import next_occurrence, occurs_on
 from .models import Event, Person, User, NotificationChannel, ReminderDelivery
 from .notifiers import dispatch
+from .reminder_text import reminder_text
 
 log = logging.getLogger(__name__)
 
@@ -26,24 +27,23 @@ def local_now(now):
     return now.astimezone(zone)
 
 
-def message(event, today):
-    name = event.person.name
-    kind = event.event_type.name
-    years = today.year - event.year if event.year_known and event.year is not None else None
-    event_type = event.event_type
-    if (event_type.interval, event_type.unit) != (1, "year") and years is not None:
-        count = elapsed(event.month, event.day, event.year, event_type.unit, today)
-        if count > 0:
-            unit = event_type.unit if count == 1 else f"{event_type.unit}s"
-            return f"{kind} reminder", f"{name}'s {kind.lower()} is today ({count} {unit})."
-    if kind.lower() == "birthday" and years is not None and years > 0:
-        body = f"{name} turns {years} today."
-    else:
-        body = f"{name}'s {kind.lower()} is today"
-        if years is not None and years > 0:
-            body += f" ({years} {'year' if years == 1 else 'years'})"
-        body += "."
-    return f"{kind} reminder", body
+def message(event, today, occurrence=None, language="en"):
+    return reminder_text(event, occurrence or today, today, language)
+
+
+def due_reminders(event, today):
+    """The (kind, occurrence date) pairs this date calls for today.
+
+    An advance reminder stays due until the eve of the occurrence. It is still
+    sent only once, but a server that was down on the exact day catches up."""
+    due = []
+    if event.notify and occurs_on(event.month, event.day, today, **event.cadence):
+        due.append(("day", today))
+    if event.advance_days:
+        upcoming = next_occurrence(event.month, event.day, today + timedelta(days=1), **event.cadence)
+        if (upcoming - today).days <= event.advance_days:
+            due.append(("advance", upcoming))
+    return due
 
 
 def run_once(session_factory=SessionLocal, now=None, sender=None):
@@ -63,7 +63,7 @@ def run_once(session_factory=SessionLocal, now=None, sender=None):
             Person, Event.person_id == Person.id
         ).join(User, Person.user_id == User.id).join(
             NotificationChannel, NotificationChannel.user_id == User.id
-        ).filter(Event.notify.is_(True), NotificationChannel.enabled.is_(True)).all()
+        ).filter(or_(Event.notify.is_(True), Event.advance_days.isnot(None)), NotificationChannel.enabled.is_(True)).all()
     for event_id, user_id, channel_id in candidates:
         # Fresh sessions keep edits/deletions and notifier commits isolated.
         try:
@@ -76,53 +76,52 @@ def run_once(session_factory=SessionLocal, now=None, sender=None):
                 event = db.get(Event, event_id)
                 user = db.get(User, user_id)
                 channel = db.get(NotificationChannel, channel_id)
-                if not event or not user or not channel or not event.notify or not channel.enabled:
+                if not event or not user or not channel or not channel.enabled:
                     continue
                 if local.strftime("%H:%M") < user.notify_time:
                     continue
-                if not occurs_on(event.month, event.day, today, **event.cadence):
-                    continue
-                key = dict(event_id=event_id, occurrence_date=today, channel=channel.channel)
-                delivery = db.query(ReminderDelivery).filter_by(**key).first()
-                if delivery is None:
-                    db.add(ReminderDelivery(**key))
-                    try:
-                        db.commit()
-                    except IntegrityError:
-                        db.rollback()  # Another worker inserted the same delivery.
-                lease = utc + timedelta(minutes=10)
-                claimed = db.query(ReminderDelivery).filter_by(**key).filter(
-                    ReminderDelivery.sent_at.is_(None),
-                    or_(ReminderDelivery.next_attempt_at.is_(None), ReminderDelivery.next_attempt_at <= utc),
-                ).update({ReminderDelivery.next_attempt_at: lease,
-                          ReminderDelivery.attempts: ReminderDelivery.attempts + 1}, synchronize_session=False)
-                db.commit()
-                if not claimed:
-                    continue
-                title, body = message(event, today)
-                try:
-                    if channel.channel == "webpush":
-                        sender(db, user, channel.channel, channel.config, title, body,
-                               url=f"/events?open={event.person_id}")
-                    else:
-                        sender(db, user, channel.channel, channel.config, title,
-                               f"{body}\n{settings.server_url.rstrip('/')}/events?open={event.person_id}")
-                except Exception as exc:
-                    db.rollback()
+                for kind, occurrence in due_reminders(event, today):
+                    key = dict(event_id=event_id, occurrence_date=occurrence, channel=channel.channel, kind=kind)
                     delivery = db.query(ReminderDelivery).filter_by(**key).first()
-                    if delivery and delivery.sent_at is None and delivery.next_attempt_at == lease:
-                        delay = min(60, 5 * 2 ** min(delivery.attempts - 1, 4))
-                        delivery.next_attempt_at = utc + timedelta(minutes=delay)
-                        db.commit()
-                    # Provider error text can contain credentials or private URLs.
-                    log.warning("Reminder failed event=%s channel=%s error=%s", event_id, key['channel'], type(exc).__name__)
-                else:
-                    db.query(ReminderDelivery).filter_by(**key).filter(
-                        ReminderDelivery.next_attempt_at == lease,
+                    if delivery is None:
+                        db.add(ReminderDelivery(**key))
+                        try:
+                            db.commit()
+                        except IntegrityError:
+                            db.rollback()  # Another worker inserted the same delivery.
+                    lease = utc + timedelta(minutes=10)
+                    claimed = db.query(ReminderDelivery).filter_by(**key).filter(
                         ReminderDelivery.sent_at.is_(None),
-                    ).update({ReminderDelivery.sent_at: utc, ReminderDelivery.next_attempt_at: None}, synchronize_session=False)
+                        or_(ReminderDelivery.next_attempt_at.is_(None), ReminderDelivery.next_attempt_at <= utc),
+                    ).update({ReminderDelivery.next_attempt_at: lease,
+                              ReminderDelivery.attempts: ReminderDelivery.attempts + 1}, synchronize_session=False)
                     db.commit()
-                    log.info("Reminder sent event=%s channel=%s", event_id, key['channel'])
+                    if not claimed:
+                        continue
+                    title, body = message(event, today, occurrence, user.language)
+                    try:
+                        if channel.channel == "webpush":
+                            sender(db, user, channel.channel, channel.config, title, body,
+                                   url=f"/events?open={event.person_id}")
+                        else:
+                            sender(db, user, channel.channel, channel.config, title,
+                                   f"{body}\n{settings.server_url.rstrip('/')}/events?open={event.person_id}")
+                    except Exception as exc:
+                        db.rollback()
+                        delivery = db.query(ReminderDelivery).filter_by(**key).first()
+                        if delivery and delivery.sent_at is None and delivery.next_attempt_at == lease:
+                            delay = min(60, 5 * 2 ** min(delivery.attempts - 1, 4))
+                            delivery.next_attempt_at = utc + timedelta(minutes=delay)
+                            db.commit()
+                        # Provider error text can contain credentials or private URLs.
+                        log.warning("Reminder failed event=%s channel=%s kind=%s error=%s", event_id, key['channel'], kind, type(exc).__name__)
+                    else:
+                        db.query(ReminderDelivery).filter_by(**key).filter(
+                            ReminderDelivery.next_attempt_at == lease,
+                            ReminderDelivery.sent_at.is_(None),
+                        ).update({ReminderDelivery.sent_at: utc, ReminderDelivery.next_attempt_at: None}, synchronize_session=False)
+                        db.commit()
+                        log.info("Reminder sent event=%s channel=%s kind=%s", event_id, key['channel'], kind)
         except Exception:
             log.error("Reminder processing failed event=%s channel_id=%s", event_id, channel_id)
 

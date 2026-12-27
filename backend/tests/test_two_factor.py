@@ -190,6 +190,12 @@ class TwoFactorTests(unittest.TestCase):
         self.assertEqual(self.client.post("/auth/2fa/setup", json={"password": "password123"}).status_code, 401)
 
     def oidc_exchange(self, **overrides):
+        # The route refuses to run without a complete provider configuration.
+        overrides = {
+            "oidc_client_id": "client", "oidc_client_secret": "secret",
+            "oidc_auth_url": "https://sso.example.com/auth", "oidc_token_url": "https://sso.example.com/token",
+            "oidc_userinfo_url": "https://sso.example.com/userinfo", **overrides,
+        }
         with patch.multiple(settings, oidc_enabled=True, **overrides), patch("app.routers.oidc.httpx.Client") as client:
             http = client.return_value.__enter__.return_value
             http.post.return_value.is_success = True

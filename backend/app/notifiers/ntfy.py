@@ -11,7 +11,8 @@ def send(title: str, body: str, config: dict) -> None:
         raise NotifierError("ntfy topic is not set")
 
     server = (config.get("server") or "https://ntfy.sh").rstrip("/")
-    headers = {"Title": title}
+    # Bytes, because a plain str header may only hold ASCII ("À préparer").
+    headers = {"Title": title.encode("utf-8")}
     access_token = (config.get("access_token") or "").strip()
     if access_token:
         headers["Authorization"] = f"Bearer {access_token}"

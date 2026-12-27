@@ -12,14 +12,14 @@ function icon(path, sizeClass) {
 }
 
 export function hasReminder(person) {
-  return person.events.some((event) => event.notify);
+  return person.events.some((event) => event.notify || event.advance_days);
 }
 
 // Corner badge for a card: only drawn when at least one of its dates has
 // reminders on, so cards without any stay uncluttered.
 export function cardBellHtml(person) {
   if (!hasReminder(person)) return "";
-  const on = person.events.filter((event) => event.notify).length;
+  const on = person.events.filter((event) => event.notify || event.advance_days).length;
   const label = person.events.length > 1 ? m.reminders_on_for({ on, total: person.events.length }) : m.reminders_on();
   return `<span class="absolute top-2 right-2 text-zinc-500 dark:text-zinc-400" role="img" aria-label="${label}" title="${label}">${icon(BELL, "w-4 h-4")}</span>`;
 }
@@ -27,6 +27,16 @@ export function cardBellHtml(person) {
 // Per-date line for the detail sheet: always shown, on or off, so the state
 // is readable without opening the edit form.
 export function reminderLineHtml(event) {
+  return dayLineHtml(event) + advanceLineHtml(event);
+}
+
+function advanceLineHtml(event) {
+  if (!event.advance_days) return "";
+  const label = event.advance_days === 1 ? m.reminders_advance_one() : m.reminders_advance({ days: event.advance_days });
+  return `<div class="flex items-center gap-1 text-[13px] font-medium text-zinc-700 dark:text-zinc-200 mt-0.5">${icon(BELL, "w-3.5 h-3.5")}${label}</div>`;
+}
+
+function dayLineHtml(event) {
   return event.notify
     ? `<div class="flex items-center gap-1 text-[13px] font-medium text-zinc-700 dark:text-zinc-200 mt-0.5">${icon(BELL, "w-3.5 h-3.5")}${m.reminders_on()}</div>`
     : `<div class="flex items-center gap-1 text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">${icon(BELL_OFF, "w-3.5 h-3.5")}${m.reminders_off()}</div>`;

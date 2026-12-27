@@ -539,5 +539,11 @@
   "shared_failed": "Impossibile aggiornare la condivisione",
   "shared_notes": "Note",
   "demo_banner": "Modalità demo: alcune azioni e impostazioni sono disattivate.",
-  "demo_unavailable": "Non disponibile in modalità demo."
+  "demo_unavailable": "Non disponibile in modalità demo.",
+  "events_advance": "Avvisami in anticipo, per preparare un regalo",
+  "events_advance_days": "Giorni prima",
+  "events_advance_invalid": "Scegli un numero di giorni da 1 a {max}",
+  "reminders_advance": "Promemoria anticipato: {days} giorni prima",
+  "reminders_advance_one": "Promemoria anticipato: 1 giorno prima",
+  "about_link_fork": "Codice sorgente di questa versione modificata"
 }

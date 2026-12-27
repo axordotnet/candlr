@@ -539,5 +539,11 @@
   "shared_failed": "Impossible de mettre à jour le partage",
   "shared_notes": "Notes",
   "demo_banner": "Mode démo : certaines actions et certains réglages sont désactivés.",
-  "demo_unavailable": "Non disponible en mode démo."
+  "demo_unavailable": "Non disponible en mode démo.",
+  "events_advance": "Me prévenir à l'avance, pour préparer un cadeau",
+  "events_advance_days": "Nombre de jours avant",
+  "events_advance_invalid": "Choisissez un nombre de jours entre 1 et {max}",
+  "reminders_advance": "Rappel en avance : {days} jours avant",
+  "reminders_advance_one": "Rappel en avance : 1 jour avant",
+  "about_link_fork": "Code source de cette version modifiée"
 }
