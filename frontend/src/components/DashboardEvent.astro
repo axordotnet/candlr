@@ -1,6 +1,7 @@
 ---
 import { initials } from "../lib/avatar.js";
 import { splitNumber } from "../lib/dates.js";
+import { typeName } from "../lib/eventTypes.js";
 import * as m from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { milestone, type DashboardEntry } from "../lib/dashboard";
@@ -27,7 +28,7 @@ const monthDay = new Intl.DateTimeFormat(getLocale(), { month: "long", day: "num
   <div class="min-w-0 flex-1">
     <p class="font-medium text-sm break-words">{person.name}</p>
     <p class="text-[13px] text-zinc-600 dark:text-zinc-300 break-words mt-0.5">
-      {event.event_type.name}
+      {typeName(event.event_type.name)}
       {occasionParts && (
         <>
           {" · "}

@@ -47,7 +47,7 @@ def read_feed(token: str, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.calendar_token == token).first()
     if not user:
         raise HTTPException(status_code=404, detail="Not found")
-    body = build_calendar(load_user_people(db, user.id), user.id)
+    body = build_calendar(load_user_people(db, user.id), user.id, user.language)
     return Response(
         content=body,
         media_type="text/calendar; charset=utf-8",

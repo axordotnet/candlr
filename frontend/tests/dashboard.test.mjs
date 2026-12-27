@@ -73,3 +73,8 @@ test("localized birthday names retain birthday milestones", () => {
   }
   assert.equal(milestone(event(1, 0, { event_type: { name: "Aniversário de casamento", interval: 1, unit: "year" } }), new Date(2026, 0, 1)), "26 years");
 });
+
+test("a renamed French or Italian birthday still reads as an age", () => {
+  const french = event(1, 5, { event_type: { id: 1, name: "Anniversaire", is_default: true, interval: 1, unit: "year" } });
+  assert.match(milestone(french, new Date(2026, 5, 1)), /Turns 26/);
+});

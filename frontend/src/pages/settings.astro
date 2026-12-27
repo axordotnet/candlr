@@ -6,6 +6,7 @@ import PasswordInput from "../components/PasswordInput.astro";
 import LanguageSwitcher from "../components/LanguageSwitcher.astro";
 import { apiJson, isUnauthorized, backendUnavailable } from "../lib/api";
 import * as m from "../paraglide/messages.js";
+import { typeName } from "../lib/eventTypes.js";
 import DemoLock from "../components/DemoLock.astro";
 import { isDemoMode } from "../lib/demo";
 
@@ -26,7 +27,7 @@ type NotificationChannel = { channel: string; enabled: boolean; config: Record<s
 // Fired concurrently - see the same comment in index.astro. This page was
 // the worst offender, four calls in series before this.
 const [meResult, eventTypesResult, channelsResult, vapidResult, notifyPreferencesResult, carddavResult] = await Promise.allSettled([
-  apiJson<{ username: string; email: string; has_password: boolean; is_admin: boolean }>("/auth/me", { cookies }),
+  apiJson<{ username: string; email: string; language: string; has_password: boolean; is_admin: boolean }>("/auth/me", { cookies }),
   apiJson<EventType[]>("/event-types", { cookies }),
   apiJson<NotificationChannel[]>("/notifications/channels", { cookies }),
   apiJson<{ public_key: string | null }>("/notifications/webpush/public-key", { cookies }),
@@ -80,7 +81,7 @@ const notifyTime = notifyPreferencesResult.status === "fulfilled" ? notifyPrefer
       <h2 class="text-sm font-medium mb-1">{m.settings_language_title()}</h2>
       <p class="text-sm text-zinc-600 dark:text-zinc-300 mb-4">{m.settings_language_description()}</p>
       <div class="max-w-xs">
-        <LanguageSwitcher persist />
+        <LanguageSwitcher persist saved={user.language} />
       </div>
     </section>
 
@@ -104,19 +105,19 @@ const notifyTime = notifyPreferencesResult.status === "fulfilled" ? notifyPrefer
                 <circle cx="15" cy="6" r="1.4" /><circle cx="15" cy="12" r="1.4" /><circle cx="15" cy="18" r="1.4" />
               </svg>
             </button>
-            <span class="text-sm flex-1 truncate">{et.name}</span>
+            <span class="text-sm flex-1 truncate">{typeName(et.name)}</span>
             {!(et.interval === 1 && et.unit === "year") && (
               <span class="text-xs text-zinc-500 dark:text-zinc-400 flex-shrink-0">
                 {cadenceLabel(et.interval, et.unit)}
               </span>
             )}
-            <button type="button" class="icon-button text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 flex-shrink-0 p-1" data-edit-event-type={et.id} data-name={et.name} data-interval={et.interval} data-unit={et.unit} data-is-default={et.is_default ? "true" : "false"} title={m.settings_edit()} aria-label={m.settings_edit_named({ name: et.name })}><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="m16 4 4 4M4 20l4-1L20 7a2.12 2.12 0 0 0-3-3L5 16l-1 4Z" /></svg></button>
+            <button type="button" class="icon-button text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 flex-shrink-0 p-1" data-edit-event-type={et.id} data-name={typeName(et.name)} data-interval={et.interval} data-unit={et.unit} data-is-default={et.is_default ? "true" : "false"} title={m.settings_edit()} aria-label={m.settings_edit_named({ name: typeName(et.name) })}><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="m16 4 4 4M4 20l4-1L20 7a2.12 2.12 0 0 0-3-3L5 16l-1 4Z" /></svg></button>
             {!et.is_default && <button
               class="icon-button text-zinc-400 hover:text-red-600 dark:hover:text-red-400 flex-shrink-0 p-1"
               data-delete-event-type={et.id}
-              data-name={et.name}
+              data-name={typeName(et.name)}
               title={m.settings_delete()}
-              aria-label={m.settings_delete_named({ name: et.name })}
+              aria-label={m.settings_delete_named({ name: typeName(et.name) })}
             >
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -667,6 +668,7 @@ const notifyTime = notifyPreferencesResult.status === "fulfilled" ? notifyPrefer
 
   <script>
     import * as m from "../paraglide/messages.js";
+    import { typeName } from "../lib/eventTypes.js";
     import { errorDetail } from "../lib/apiError";
     import { disablePush, enablePush, pushSupported, syncPush } from "../lib/push.js";
     import { getLocale } from "../paraglide/runtime.js";
@@ -780,7 +782,7 @@ const notifyTime = notifyPreferencesResult.status === "fulfilled" ? notifyPrefer
 
     function eventTypeRowHtml(et) {
       const name = document.createElement("div");
-      name.textContent = et.name;
+      name.textContent = typeName(et.name);
       const escapedName = name.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
       const cadence = et.interval === 1 && et.unit === "year"
         ? ""
@@ -1512,6 +1514,7 @@ const notifyTime = notifyPreferencesResult.status === "fulfilled" ? notifyPrefer
 
   <script>
     import * as m from "../paraglide/messages.js";
+    import { typeName } from "../lib/eventTypes.js";
     import { copyText, listShares, shareUrl } from "../lib/shares.js";
     import { lockScroll, unlockScroll } from "../lib/scrollLock.js";
     import { showToast } from "../lib/toast.js";
@@ -1557,7 +1560,7 @@ const notifyTime = notifyPreferencesResult.status === "fulfilled" ? notifyPrefer
       for (const t of share.event_types) {
         const chip = document.createElement("span");
         chip.className = "text-xs px-2 py-0.5 rounded-full bg-zinc-200 dark:bg-zinc-700";
-        chip.textContent = t.name;
+        chip.textContent = typeName(t.name);
         chips.append(chip);
       }
       if (!share.event_types.length) chips.textContent = m.settings_share_none();

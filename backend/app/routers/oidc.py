@@ -3,12 +3,13 @@ import secrets
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
 from ..demo import block_in_demo
+from ..i18n import request_language
 from ..models import User
 from ..schemas import OidcConfigOut, OidcAuthorizeOut, OidcExchangeRequest
 from ..seed import seed_default_event_types
@@ -75,6 +76,7 @@ def oidc_authorize():
 
 @router.post("/exchange", dependencies=[block_in_demo])
 def oidc_exchange(
+    request: Request,
     payload: OidcExchangeRequest,
     response: Response,
     db: Session = Depends(get_db),
@@ -158,6 +160,7 @@ def oidc_exchange(
             username=username,
             hashed_password=None,
             is_admin=is_first_user,
+            language=request_language(request),
         )
         db.add(user)
         db.commit()

@@ -7,14 +7,16 @@ interface Props {
   // Signed-in users also save the choice to their account, so it follows them
   // to other devices. Public pages only set the cookie.
   persist?: boolean;
+  // The language saved on the account, when persist is set.
+  saved?: string;
   class?: string;
   id?: string;
 }
-const { persist = false, class: className = "select", id = "language-select" } = Astro.props;
+const { persist = false, saved, class: className = "select", id = "language-select" } = Astro.props;
 const current = getLocale();
 ---
 
-<select id={id} class={className} aria-label={m.language_interface_label()} data-language-switcher data-persist={persist ? "true" : "false"}>
+<select id={id} class={className} aria-label={m.language_interface_label()} data-language-switcher data-persist={persist ? "true" : "false"} data-saved={saved}>
   {UI_LANGUAGES.map((lang) => <option value={lang.code} selected={lang.code === current}>{lang.name}</option>)}
 </select>
 
@@ -27,6 +29,15 @@ const current = getLocale();
     if (select.dataset.bound) return;
     select.dataset.bound = "true";
     const previous = select.value;
+    // Picked before signing in, a language is only in the cookie. Save the one
+    // on display, or notifications would keep using another.
+    if (select.dataset.saved && select.dataset.saved !== previous) {
+      fetch("/api/settings/language", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: previous }),
+      }).catch(() => {});
+    }
     select.addEventListener("change", async () => {
       const language = select.value;
       if (!isLocale(language)) return;

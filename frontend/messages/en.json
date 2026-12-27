@@ -545,5 +545,7 @@
   "events_advance_invalid": "Choose a number of days from 1 to {max}",
   "reminders_advance": "Advance reminder: {days} days before",
   "reminders_advance_one": "Advance reminder: 1 day before",
-  "about_link_fork": "Source code of this modified version"
+  "about_link_fork": "Source code of this modified version",
+  "event_type_birthday": "Birthday",
+  "event_type_anniversary": "Anniversary"
 }
