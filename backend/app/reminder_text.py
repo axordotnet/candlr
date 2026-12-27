@@ -13,6 +13,13 @@ _FR_TYPES = {"birthday": "Anniversaire", "anniversary": "Anniversaire de mariage
 _BIRTHDAYS = {"en": {"birthday"}, "fr": {"birthday", "anniversaire", "anniversaire de naissance"}}
 
 
+def calendar_title(name, kind, language="en"):
+    """How a date is called in the calendar feed."""
+    if language == "fr":
+        return f"{_FR_TYPES.get(kind.lower(), kind)} : {name}"
+    return f"{name}'s {kind}"
+
+
 def _count(count, unit, language):
     if language == "fr":
         return f"{count} {_FR_UNITS[unit][0 if count == 1 else 1]}"

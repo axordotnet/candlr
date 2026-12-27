@@ -7,6 +7,7 @@ one without starts in a fixed leap reference year."""
 from datetime import date, datetime, timedelta, timezone
 
 from .models import Person
+from .reminder_text import calendar_title
 
 # Leap, so a Feb 29 date with no year is still a valid DTSTART.
 REFERENCE_YEAR = 2000
@@ -69,12 +70,12 @@ def _recurrence_rule(event) -> str:
     return f"FREQ=YEARLY{every}"
 
 
-def _event_lines(person: Person, event, user_id: int) -> list[str]:
+def _event_lines(person: Person, event, user_id: int, language: str = "en") -> list[str]:
     year = event.year if event.year_known and event.year else REFERENCE_YEAR
     start = date(year, event.month, event.day)
     end = start + timedelta(days=1)
     rule = _recurrence_rule(event)
-    summary = f"{person.name}'s {event.event_type.name}"
+    summary = calendar_title(person.name, event.event_type.name, language)
     lines = [
         "BEGIN:VEVENT",
         f"UID:candlr-{user_id}-event-{event.id}@candlr",
@@ -92,7 +93,7 @@ def _event_lines(person: Person, event, user_id: int) -> list[str]:
     return lines
 
 
-def build_calendar(people: list[Person], user_id: int) -> str:
+def build_calendar(people: list[Person], user_id: int, language: str = "en") -> str:
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -105,6 +106,6 @@ def build_calendar(people: list[Person], user_id: int) -> str:
     ]
     for person in sorted(people, key=lambda p: p.name.lower()):
         for event in person.events:
-            lines += _event_lines(person, event, user_id)
+            lines += _event_lines(person, event, user_id, language)
     lines.append("END:VCALENDAR")
     return "\r\n".join(fold_line(line) for line in lines) + "\r\n"

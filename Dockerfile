@@ -33,9 +33,11 @@ ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 
 # nodejs runs the Astro server and su-exec drops privileges in the entrypoint.
+# icu-data-full: without it Node only knows English month and day names.
 # npm is not part of the nodejs package, and nothing else is installed: every
 # package left in the image shows up in vulnerability scans.
 RUN apk upgrade --no-cache && apk add --no-cache \
+    icu-data-full \
     nodejs \
     su-exec
 

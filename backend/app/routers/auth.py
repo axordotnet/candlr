@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from ..database import get_db
 from ..demo import block_in_demo
+from ..i18n import request_language
 from ..models import ApiKey, User, UserSession, PasswordResetToken
 from ..api_keys import PREFIX as API_KEY_PREFIX, digest as api_key_digest, presented_key
 from ..schemas import (
@@ -115,13 +116,20 @@ def forgot_password(request: Request, data: ForgotPasswordRequest, db: Session =
         db.commit()
 
         link = f"{settings.server_url}/reset-password/{token}"
-        body = (
-            f"We received a request to reset your Candlr password.\n\n"
-            f"Reset it here: {link}\n\n"
-            f"This link expires in 1 hour. If you didn't request this, you can ignore this email."
-        )
+        if user.language == "fr":
+            subject, button = "Réinitialiser votre mot de passe Candlr", "Choisir un nouveau mot de passe"
+            body = (
+                f"Une réinitialisation de votre mot de passe Candlr a été demandée.\n\n{link}\n\n"
+                "Ce lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez ce mail."
+            )
+        else:
+            subject, button = "Reset your Candlr password", "Choose a new password"
+            body = (
+                f"We received a request to reset your Candlr password.\n\n{link}\n\n"
+                "This link expires in 1 hour. If you didn't request this, you can ignore this email."
+            )
         try:
-            email_notifier.send(user.email, "Reset your Candlr password", body, {})
+            email_notifier.send(user.email, subject, body, {}, user.language, button)
         except NotifierError as e:
             logger.error(f"Failed to send password reset email to {user.email}: {e}")
 
@@ -173,6 +181,7 @@ def register(request: Request, data: UserRegister, response: Response, db: Sessi
         email=data.email,
         hashed_password=hash_password(data.password),
         is_admin=is_first_user,
+        language=request_language(request),
     )
     db.add(user)
     db.commit()

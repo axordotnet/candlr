@@ -10,6 +10,7 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { escapeHtml, avatarHtml } from "./avatar.js";
 import { formatDate, ageLabel, dueLabel, highlightNumber } from "./dates.js";
+import { typeName } from "./eventTypes.js";
 import { reminderLineHtml } from "./reminders.js";
 import { showToast } from "./toast.js";
 import * as m from "../paraglide/messages.js";
@@ -44,7 +45,7 @@ export function createPersonDetail({ onEditCard, onEditEvent, onAddEvent, onDele
       row.innerHTML = `
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <div class="text-sm font-medium">${escapeHtml(ev.event_type.name)}</div>
+            <div class="text-sm font-medium">${escapeHtml(typeName(ev.event_type.name))}</div>
             <div class="text-[13px] text-zinc-600 dark:text-zinc-300">
               ${escapeHtml(formatDate(ev))}${highlightNumber(ageLabel(ev))} &middot; ${dueLabel(ev.days_until)}
             </div>

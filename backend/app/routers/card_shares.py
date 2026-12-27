@@ -39,8 +39,12 @@ def _notify(share_id: int) -> None:
         if not share:
             return
         recipient = db.get(User, share.recipient_id)
-        title = "Card shared with you"
-        body = f"{share.sender.username} shared {share.name} with you."
+        if recipient.language == "fr":
+            title = "Une fiche partagée avec vous"
+            body = f"{share.sender.username} a partagé la fiche « {share.name} » avec vous."
+        else:
+            title = "Card shared with you"
+            body = f"{share.sender.username} shared {share.name} with you."
         url = "/shared-with-me"
         channels = db.query(NotificationChannel).filter_by(user_id=recipient.id, enabled=True).all()
         for channel in channels:

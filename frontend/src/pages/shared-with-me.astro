@@ -37,6 +37,7 @@ const initialShares = sharesResult.status === "fulfilled" ? sharesResult.value :
     import * as m from "../paraglide/messages.js";
     import { errorDetail } from "../lib/apiError";
     import { avatarHtml, escapeHtml } from "../lib/avatar.js";
+    import { typeName } from "../lib/eventTypes.js";
     import { formatDate } from "../lib/dates.js";
     import { showToast } from "../lib/toast.js";
 
@@ -82,7 +83,7 @@ const initialShares = sharesResult.status === "fulfilled" ? sharesResult.value :
               .map(
                 (ev) => `
               <li class="text-sm">
-                <span class="font-medium">${escapeHtml(ev.type_name)}</span>
+                <span class="font-medium">${escapeHtml(typeName(ev.type_name))}</span>
                 <span class="text-zinc-600 dark:text-zinc-300"> &middot; ${escapeHtml(formatDate(ev))}</span>
                 ${ev.notes ? `<div class="prose-notes text-xs text-zinc-600 dark:text-zinc-300 mt-1">${DOMPurify.sanitize(marked.parse(ev.notes) as string)}</div>` : ""}
               </li>`,

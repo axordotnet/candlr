@@ -11,7 +11,7 @@ from . import webpush as webpush_notifier
 from .errors import NotifierError
 
 _SENDERS = {
-    "email": lambda db, user, title, body, config: email_notifier.send(user.email, title, body, config),
+    "email": lambda db, user, title, body, config: email_notifier.send(user.email, title, body, config, user.language),
     "ntfy": lambda db, user, title, body, config: ntfy_notifier.send(title, body, config),
     "discord": lambda db, user, title, body, config: discord_notifier.send(title, body, config),
     "telegram": lambda db, user, title, body, config: telegram_notifier.send(title, body, config),

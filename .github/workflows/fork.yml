@@ -87,6 +87,14 @@ jobs:
           docker logs candlr
           exit 1
 
+      - name: Check that the server writes dates in every interface language
+        run: |
+          docker exec candlr node -e '
+            const months = ["de", "es", "fr", "it", "pt-PT"].map((code) =>
+              new Intl.DateTimeFormat(code, { month: "long" }).format(new Date(2000, 0, 15)));
+            console.log(months.join(", "));
+            if (months.join() !== "Januar,enero,janvier,gennaio,janeiro") process.exit(1);'
+
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
         if: env.PUBLISH == 'true'
         with:

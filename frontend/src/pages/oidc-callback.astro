@@ -34,6 +34,7 @@ if (!error) {
       const res = await apiFetch("/oidc/exchange", {
         method: "POST",
         body: JSON.stringify({ code }),
+        cookies: Astro.request.headers.get("cookie") ?? "",
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));

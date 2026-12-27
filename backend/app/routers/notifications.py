@@ -131,10 +131,12 @@ def test_channel(channel: str, current_user: User = Depends(get_current_user), d
     if not row or not row.enabled:
         raise HTTPException(status_code=400, detail="Enable and save this channel before testing it")
 
+    if current_user.language == "fr":
+        title, body = "Notification de test Candlr", "Si vous voyez ce message, tout fonctionne."
+    else:
+        title, body = "Candlr test notification", "If you can see this, it works."
     try:
-        dispatch.send(
-            db, current_user, channel, row.config, "Candlr test notification", "If you can see this, it works."
-        )
+        dispatch.send(db, current_user, channel, row.config, title, body)
     except NotifierError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"ok": True}

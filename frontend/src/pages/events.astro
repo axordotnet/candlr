@@ -8,6 +8,7 @@ const cookies = Astro.request.headers.get("cookie") ?? "";
 import type { EventType, Person } from "../lib/events";
 import { cadenceLabel, isYearly } from "../lib/dates.js";
 import * as m from "../paraglide/messages.js";
+import { typeName } from "../lib/eventTypes.js";
 import DemoLock from "../components/DemoLock.astro";
 import { getLocale } from "../paraglide/runtime.js";
 
@@ -126,13 +127,13 @@ const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
         <div>
           <label class="label" for="bulk-from-type">{m.events_change_dates_of_type()}</label>
           <select id="bulk-from-type" class="select">
-            {eventTypes.map((et) => <option value={et.id}>{et.name}</option>)}
+            {eventTypes.map((et) => <option value={et.id}>{typeName(et.name)}</option>)}
           </select>
         </div>
         <div>
           <label class="label" for="bulk-to-type">{m.events_to()}</label>
           <select id="bulk-to-type" class="select">
-            {eventTypes.map((et) => <option value={et.id}>{et.name}</option>)}
+            {eventTypes.map((et) => <option value={et.id}>{typeName(et.name)}</option>)}
           </select>
         </div>
       </div>
@@ -182,7 +183,7 @@ const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
           <div>
             <label class="label" for="form-event-type">{m.events_event_type()}</label>
             <select id="form-event-type" class="select">
-              {eventTypes.map((et) => <option value={et.id}>{et.name}{isYearly(et) ? "" : ` (${cadenceLabel(et)})`}</option>)}
+              {eventTypes.map((et) => <option value={et.id}>{typeName(et.name)}{isYearly(et) ? "" : ` (${cadenceLabel(et)})`}</option>)}
             </select>
           </div>
 
@@ -299,6 +300,7 @@ const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
     import { escapeHtml, avatarHtml } from "../lib/avatar.js";
     import { ageLabel, cadenceLabel, dueLabel, highlightNumber, isYearly, needsStartYear } from "../lib/dates.js";
 import { cardBellHtml } from "../lib/reminders.js";
+    import { typeName } from "../lib/eventTypes.js";
     import { lockScroll, unlockScroll } from "../lib/scrollLock.js";
 
     enhanceSelects();
@@ -375,7 +377,7 @@ import { cardBellHtml } from "../lib/reminders.js";
           ${avatarHtml(person, "w-16 h-16 text-lg")}
           <div class="text-sm font-medium truncate w-full">${escapeHtml(person.name)}</div>
           <div class="text-[13px] text-zinc-600 dark:text-zinc-300 truncate w-full">
-            ${soonest ? `${escapeHtml(soonest.event_type.name)} &middot; ${dueLabel(soonest.days_until)}` : escapeHtml(m.events_no_dates())}
+            ${soonest ? `${escapeHtml(typeName(soonest.event_type.name))} &middot; ${dueLabel(soonest.days_until)}` : escapeHtml(m.events_no_dates())}
           </div>
           ${age ? `<div class="text-xs text-zinc-500 dark:text-zinc-400 truncate w-full">${highlightNumber(age)}</div>` : ""}
         `;
@@ -760,7 +762,7 @@ import { cardBellHtml } from "../lib/reminders.js";
           const button = document.createElement("button");
           button.type = "button";
           button.className = "btn-secondary text-xs";
-          button.textContent = `${index + 1}. ${ev.event_type.name}`;
+          button.textContent = `${index + 1}. ${typeName(ev.event_type.name)}`;
           button.addEventListener("click", () => {
             try {
               draftEvents[selectedEventIndex] = { id: draftEvents[selectedEventIndex].id, ...eventPayload() };

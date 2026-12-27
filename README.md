@@ -3,6 +3,7 @@
 > Changes:
 >
 > - **December 27, 2026**: advance reminders, enabled per date, 1 to 180 days ahead; reminder texts in French; accented titles accepted by ntfy; `ghcr.io/axordotnet/candlr` image built automatically.
+> - **December 27, 2026**: dates, built-in event types, notifications, calendar feed and server errors in French; formatted emails.
 >
 > To switch from Candlr to this version, back up your `data/` folder, change the image to `ghcr.io/axordotnet/candlr:latest` and keep the same folder. Going back to the original image requires restoring that backup.
 

@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from . import i18n
 from .config import settings
 from .limiter import limiter
 from .device_name import set_user_agent, reset_user_agent
@@ -15,6 +16,7 @@ redoc_url = "/redoc" if settings.docs_enabled else None
 app = FastAPI(title="Candlr API", docs_url=docs_url, redoc_url=redoc_url)
 
 app.state.limiter = limiter
+i18n.install(app)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
