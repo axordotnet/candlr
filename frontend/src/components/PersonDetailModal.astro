@@ -34,6 +34,17 @@ import DemoLock from "./DemoLock.astro";
       </button>
     </div>
 
+    <div class="mb-4">
+      <button type="button" id="detail-group-btn" class="btn-ghost -ml-3 text-[13px] font-medium" aria-expanded="false" aria-controls="detail-group-form"></button>
+      <form id="detail-group-form" class="hidden p-3 rounded-lg border">
+        <div id="detail-group-picker"></div>
+        <div class="flex gap-2 justify-end mt-3">
+          <button type="button" id="detail-group-cancel" class="btn-secondary">{m.person_cancel()}</button>
+          <button type="submit" id="detail-group-save" class="btn-primary">{m.events_save()}</button>
+        </div>
+      </form>
+    </div>
+
     <div id="detail-events" class="space-y-3 mb-4"></div>
 
     <button id="detail-add-event-btn" class="btn-secondary w-full text-sm mb-2">{m.person_add_another()}</button>

@@ -19,9 +19,9 @@ from sqlalchemy.orm import Session, joinedload
 from .events_logic import MAX_INTERVAL, UNITS, start_year_problem
 from .events_logic import _today
 from .models import Event, EventType, Gift, Person
-from .schemas import MAX_ADVANCE_DAYS, MAX_MESSAGE_LENGTH, EventInput, GiftInput
+from .schemas import MAX_ADVANCE_DAYS, MAX_GROUP_LENGTH, MAX_MESSAGE_LENGTH, EventInput, GiftInput
 
-CSV_COLUMNS = ["name", "type", "month", "day", "year", "notes", "notify", "address", "advance_days"]
+CSV_COLUMNS = ["name", "type", "month", "day", "year", "notes", "notify", "address", "advance_days", "group"]
 MAX_NAME_LENGTH = 100
 MAX_ADDRESS_LENGTH = 500
 MAX_TYPE_LENGTH = 64
@@ -60,6 +60,8 @@ class ParsedFile:
     # Cadence (interval, unit) for event types a JSON file defines, keyed by
     # lowercased name. Only used when the import has to create the type.
     type_cadences: dict[str, tuple[int, str]] = field(default_factory=dict)
+    # Group per card, like addresses.
+    groups: dict[str, str] = field(default_factory=dict)
     # Gifts per card, same keys (JSON only).
     gifts: dict[str, list[Gift]] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
@@ -71,6 +73,10 @@ class ParsedFile:
     def add_address(self, name: str, address: Optional[str]) -> None:
         if address:
             self.addresses.setdefault(name.lower(), address)
+
+    def add_group(self, name: str, group: Optional[str]) -> None:
+        if group:
+            self.groups.setdefault(name.lower(), group)
 
     def reject(self, message: str) -> None:
         self.skipped += 1
@@ -107,6 +113,7 @@ def export_json(people: list[Person], event_types: list[EventType]) -> str:
             {
                 "name": person.name,
                 "address": person.address,
+                "group": person.group_name,
                 "events": [
                     {
                         "type": event.event_type.name,
@@ -156,6 +163,7 @@ def export_csv(people: list[Person]) -> str:
                     "true" if event.notify else "false",
                     person.address or "",
                     event.advance_days or "",
+                    person.group_name or "",
                 ]
             )
     # BOM so Excel opens the file as UTF-8 instead of guessing a code page.
@@ -284,11 +292,13 @@ def parse_csv(text: str) -> ParsedFile:
             if not (month or "").strip() and not (day or "").strip() and has_date:
                 month, day, year = _split_date(cell(row, "date") or "")
             address = _clean_text(cell(row, "address"), MAX_ADDRESS_LENGTH, "address")
+            group = _clean_text(cell(row, "group"), MAX_GROUP_LENGTH, "group")
             event = _build_event(
                 cell(row, "type"), month, day, year, cell(row, "notes"), cell(row, "notify"), cell(row, "advance_days")
             )
             parsed.add(name, event)
             parsed.add_address(name, address)
+            parsed.add_group(name, group)
         except ValueError as e:
             parsed.reject(f"Row {line}: {e}")
     return parsed
@@ -328,6 +338,11 @@ def parse_json(text: str) -> ParsedFile:
         except ValueError as e:
             parsed.reject(f"{label}: {e}")
             address = None
+        try:
+            group = _clean_text(person.get("group"), MAX_GROUP_LENGTH, "group")
+        except ValueError as e:
+            parsed.reject(f"{label}: {e}")
+            group = None
         events = person.get("events")
         if not isinstance(events, list) or not events:
             parsed.reject(f"{label}: needs at least one event")
@@ -350,6 +365,7 @@ def parse_json(text: str) -> ParsedFile:
                 parsed_event.message, parsed_event.message_date = message, message_date
                 parsed.add(name, parsed_event)
                 parsed.add_address(name, address)
+                parsed.add_group(name, group)
             except ValueError as e:
                 parsed.reject(f"{label}: {e}")
         gifts = person.get("gifts")
@@ -527,8 +543,11 @@ def apply_import(db: Session, user_id: int, parsed: ParsedFile) -> ImportResult:
     default_type = types[0] if types else None
 
     existing = {}
+    group_spelling = {}
     for person in load_user_people(db, user_id):
         existing.setdefault(person.name.lower(), person)
+        if person.group_name:
+            group_spelling.setdefault(person.group_name.lower(), person.group_name)
     # Only fill in an address, never replace one the card already has.
     def fill_address(person: Person, key: str) -> None:
         if not person.address and parsed.addresses.get(key):
@@ -598,6 +617,10 @@ def apply_import(db: Session, user_id: int, parsed: ParsedFile) -> ImportResult:
             )
             result.events_added += 1
         if person:
+            # Like the address: fills a blank, never moves a card.
+            group = parsed.groups.get(key)
+            if group and not person.group_name:
+                person.group_name = group_spelling.setdefault(group.lower(), group)
             known = {(gift.idea.lower(), gift.given_year) for gift in person.gifts}
             for gift in parsed.gifts.get(key, []):
                 if (gift.idea.lower(), gift.given_year) not in known:

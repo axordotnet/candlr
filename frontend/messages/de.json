@@ -568,5 +568,16 @@
   "message_write": "+ Nachricht vorbereiten",
   "message_hint": "Wird Ihrer Erinnerung am Tag selbst zum Kopieren beigefügt. Candlr sendet sie an niemand anderen.",
   "message_previous": "Vorherige Nachricht, wird nicht mehr gesendet:",
-  "message_copy_failed": "Kopieren nicht möglich, markieren Sie den Text"
+  "message_copy_failed": "Kopieren nicht möglich, markieren Sie den Text",
+  "groups_name": "Gruppe",
+  "groups_in": "Gruppe: {name}",
+  "groups_add": "+ Einer Gruppe zuordnen",
+  "groups_none": "Ohne Gruppe",
+  "groups_all": "Alle",
+  "groups_filter": "Nach Gruppe filtern",
+  "groups_family": "Familie",
+  "groups_friends": "Freunde",
+  "groups_acquaintances": "Bekannte",
+  "groups_bulk_message": "Für {cards}. Leer lassen, um die Gruppe zu entfernen.",
+  "groups_bulk_done": "Gruppe für {cards} geändert"
 }

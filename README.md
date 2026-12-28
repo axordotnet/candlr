@@ -5,6 +5,7 @@
 > - **December 27, 2026**: advance reminders, enabled per date, 1 to 180 days ahead; reminder texts in French; accented titles accepted by ntfy; `ghcr.io/axordotnet/candlr` image built automatically.
 > - **December 27, 2026**: dates, built-in event types, notifications, calendar feed and server errors in French; formatted emails.
 > - **December 28, 2026**: gifts on each card (idea, price, link, status, history) and a prepared message on each date, both included in your own reminders.
+> - **December 28, 2026**: a group on each card (family, friends, or any name), set one by one or in bulk, with a filter on the Events page.
 >
 > To switch from Candlr to this version, back up your `data/` folder, change the image to `ghcr.io/axordotnet/candlr:latest` and keep the same folder. Going back to the original image requires restoring that backup.
 

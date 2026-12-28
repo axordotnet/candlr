@@ -236,6 +236,8 @@ class Person(Base):
     image_filename = Column(String, nullable=True)
     # Free-text postal address, kept on the card rather than in event notes.
     address = Column(Text, nullable=True)
+    # Family, friends, ... in the owner's own words. Null for no group.
+    group_name = Column(String(50), nullable=True)
     # Where the card came from when it is kept in sync with an address book
     # ("carddav"), and that contact's UID there. Null for hand-made cards.
     source = Column(String, nullable=True)
