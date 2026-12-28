@@ -157,6 +157,15 @@ def occurs_on(
     return next_occurrence(month, day, today, year, interval, unit) == today
 
 
+def still_ahead(
+    month: int, day: int, since: date, today: date | None = None, year: int | None = None, interval: int = 1,
+    unit: str = "year",
+) -> bool:
+    """Whether the first occurrence from `since` on is today or later, meaning
+    something prepared at that time is still for the coming occurrence."""
+    return next_occurrence(month, day, since, year, interval, unit) >= (today or _today())
+
+
 def elapsed(month: int, day: int, year: int, unit: str, today: date) -> int:
     """Whole `unit`s from the start date to today, for "7 months" style
     labels on a recurring date."""

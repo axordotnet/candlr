@@ -24,7 +24,7 @@ def send(db: Session, user_id: int, title: str, body: str, *, url: str | None = 
     if not subs:
         raise NotifierError("No devices are subscribed to push notifications")
 
-    payload = json.dumps({"title": title, "body": body, "url": url or "/"})
+    payload = json.dumps({"title": title, "body": body, "url": url or "/"}, ensure_ascii=False)
     delivered = 0
     pruned = 0
     errors: list[str] = []

@@ -15,9 +15,18 @@ _TEXTS = {
 _FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 
 
+def _linkify(line: str) -> str:
+    parts, end = [], 0
+    for match in _URL.finditer(line):
+        url = escape(match.group())
+        parts += [escape(line[end:match.start()]), f'<a href="{url}" style="color:#c5545c;word-break:break-all">{url}</a>']
+        end = match.end()
+    return "".join([*parts, escape(line[end:])])
+
+
 def render_html(title: str, body: str, language: str = "en", button: str | None = None) -> str:
-    """The HTML version of a message. A line that holds only a link becomes a
-    button. Tables and inline styles, because mail apps ignore most CSS, and
+    """The HTML version of a message. A line that holds only a link to
+    this app becomes a button. Tables and inline styles, because mail apps ignore most CSS, and
     no remote image, because they block those."""
     language = "fr" if language == "fr" else "en"
     open_label, footer = _TEXTS[language]
@@ -26,7 +35,7 @@ def render_html(title: str, body: str, language: str = "en", button: str | None 
         line = line.strip()
         if not line:
             continue
-        if _URL.fullmatch(line):
+        if _URL.fullmatch(line) and line.startswith(settings.server_url.rstrip("/") + "/"):
             blocks.append(
                 '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 8px"><tr>'
                 '<td bgcolor="#c5545c" style="border-radius:8px">'
@@ -35,7 +44,7 @@ def render_html(title: str, body: str, language: str = "en", button: str | None 
                 "</td></tr></table>"
             )
         else:
-            blocks.append(f'<p style="margin:0 0 12px;{_FONT};font-size:16px;line-height:1.5;color:#3f3f46">{escape(line)}</p>')
+            blocks.append(f'<p style="margin:0 0 12px;{_FONT};font-size:16px;line-height:1.5;color:#3f3f46">{_linkify(line)}</p>')
     return (
         f'<!DOCTYPE html><html lang="{language}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'

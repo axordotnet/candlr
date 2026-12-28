@@ -57,6 +57,8 @@ _FR = {
     # Cards, dates and event types
     "Not found": "Introuvable",
     "Person not found": "Personne introuvable",
+    "Gift not found": "Cadeau introuvable",
+    "Too many gifts on this card": "Il y a trop de cadeaux sur cette fiche",
     "Event not found": "Date introuvable",
     "Event type not found": "Type d'événement introuvable",
     "Unknown event type": "Type d'événement inconnu",
@@ -98,6 +100,11 @@ _FR_PATTERNS = [
     (re.compile(r"OIDC is misconfigured: missing (.*)"), r"La connexion OIDC est mal configurée, il manque : \1"),
     (re.compile(r"Field '(.*)' not found in user info"), r"Le fournisseur de connexion n'a pas transmis le champ « \1 »"),
 ]
+
+_FR_VALUE_ERRORS = {
+    "Value error, Name must not be blank": "Le nom ne peut pas être vide",
+    "Value error, The link must start with http:// or https://": "Le lien doit commencer par http:// ou https://",
+}
 
 _FR_VALIDATION = {
     "missing": "Ce champ est obligatoire",
@@ -141,7 +148,7 @@ def install(app: FastAPI) -> None:
         if request_language(request) == "fr":
             errors = []
             for error in exc.errors():
-                text = _FR_VALIDATION.get(error["type"])
+                text = _FR_VALIDATION.get(error["type"]) or _FR_VALUE_ERRORS.get(error["msg"])
                 errors.append({**error, "msg": text.format(**error.get("ctx", {}))} if text else error)
             exc = RequestValidationError(errors, body=exc.body)
         return await request_validation_exception_handler(request, exc)

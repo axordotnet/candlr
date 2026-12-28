@@ -94,7 +94,9 @@ class FrenchTextTests(unittest.TestCase):
 class EmailTests(unittest.TestCase):
     def test_text_and_html_versions(self):
         link = "https://candlr.example/events?open=1&x=2"
-        raw = email_notifier.build("a@example.com", "À préparer : Anniversaire", f"Zoé <b> fête ses 30 ans.\n{link}", "fr").as_bytes()
+        body = f"Zoé <b> fête ses 30 ans.\n- Livre https://shop.example/x?a=1&b=2\n{link}"
+        with patch.object(settings, "server_url", "https://candlr.example"):
+            raw = email_notifier.build("a@example.com", "À préparer : Anniversaire", body, "fr").as_bytes()
         raw.decode("ascii")  # safe for any mail server
         msg = message_from_bytes(raw, policy=policy.default)
         self.assertEqual(msg["Subject"], "À préparer : Anniversaire")
@@ -102,7 +104,8 @@ class EmailTests(unittest.TestCase):
         html = msg.get_body(("html",)).get_content()
         self.assertIn("Zoé &lt;b&gt; fête ses 30 ans.", html)
         self.assertIn('href="https://candlr.example/events?open=1&amp;x=2"', html)
-        self.assertIn("Ouvrir dans Candlr", html)
+        self.assertEqual(html.count("Ouvrir dans Candlr"), 1)
+        self.assertIn('<a href="https://shop.example/x?a=1&amp;b=2" style="color', html)
 
     def test_sent_through_smtp(self):
         with patch.object(settings, "smtp_address", "mail.example"), patch.object(settings, "smtp_encryption", "none"), \

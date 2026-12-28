@@ -20,12 +20,45 @@ _SENDERS = {
 }
 
 
+# Longest body each service accepts, with some room for the title. The unit is
+# characters, or UTF-8 bytes where the service counts those.
+_LIMITS = {
+    "discord": (1800, False),
+    "telegram": (3900, False),
+    "pushover": (1000, False),
+    "ntfy": (4000, True),
+    "webpush": (2500, True),
+}
+
+
+def fit(body: str, channel: str) -> str:
+    """Shortens a body that the service would reject, keeping its last line:
+    that is the link to the card."""
+    if channel not in _LIMITS:
+        return body
+    limit, in_bytes = _LIMITS[channel]
+
+    def size(text):
+        return len(text.encode("utf-8")) if in_bytes else len(text)
+
+    if size(body) <= limit:
+        return body
+    text, _, last = body.rpartition("\n")
+    if not last.startswith(("http://", "https://")):
+        text, last = body, ""
+    ending = "…" + (f"\n{last}" if last else "")
+    room = max(0, limit - size(ending))
+    text = text.encode("utf-8")[:room].decode("utf-8", "ignore") if in_bytes else text[:room]
+    return text.rstrip() + ending
+
+
 def send(db: Session, user: User, channel: str, config: dict, title: str, body: str, *, url: str | None = None) -> None:
     """Sends one message on one channel. Raises NotifierError on failure.
 
     Used both by the settings page's "send test" button, and by the
     reminder worker.
     """
+    body = fit(body, channel)
     if channel == "webpush":
         webpush_notifier.send(db, user.id, title, body, url=url)
         return

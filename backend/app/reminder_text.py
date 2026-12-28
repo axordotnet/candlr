@@ -38,6 +38,55 @@ def _elapsed(event, on):
     return (count, unit) if count > 0 else None
 
 
+_MAX_IDEAS = 5
+_PREPARATION = {
+    "en": {"plan": "Time to plan a gift.", "ready": "Gift ready: {gifts}.", "bring": "Gift to give: {gifts}.",
+           "ideas": "Gift ideas:", "more": "- and {count} more", "message": "Your prepared message:"},
+    "fr": {"plan": "C'est le moment de penser au cadeau.", "ready": "Cadeau prêt : {gifts}.",
+           "bring": "Cadeau à offrir : {gifts}.", "ideas": "Idées cadeaux :", "more": "- et {count} de plus",
+           "message": "Votre message préparé :"},
+}
+
+
+def _price(cents, language):
+    amount = f"{cents // 100}" if cents % 100 == 0 else f"{cents / 100:.2f}"
+    return f"{amount.replace('.', ',')} €" if language == "fr" else f"€{amount}"
+
+
+def preparation_text(event, today, advance, language="en"):
+    """What the owner prepared: the gift in both reminders, the ideas ahead of
+    the day, and the message on the day itself."""
+    texts = _PREPARATION[language]
+    bought = [g.idea for g in event.person.gifts if g.status == "bought" and event.still_ahead(g.status_date, today)]
+    lines = []
+    if advance:
+        if bought:
+            lines.append(texts["ready"].format(gifts=", ".join(bought)))
+        else:
+            lines.append(texts["plan"])
+            ideas = [g for g in event.person.gifts if g.status == "idea"]
+            if ideas:
+                lines += ["", texts["ideas"]]
+                for gift in ideas[:_MAX_IDEAS]:
+                    price = f" ({_price(gift.price_cents, language)})" if gift.price_cents is not None else ""
+                    lines.append(f"- {gift.idea}{price}" + (f" {gift.link}" if gift.link else ""))
+                if len(ideas) > _MAX_IDEAS:
+                    lines.append(texts["more"].format(count=len(ideas) - _MAX_IDEAS))
+        return lines
+    if bought:
+        lines.append(texts["bring"].format(gifts=", ".join(bought)))
+    if event.message and event.still_ahead(event.message_date, today):
+        lines += ["", texts["message"], event.message]
+    return lines
+
+
+def _with_preparation(body, event, today, advance, language):
+    lines = preparation_text(event, today, advance, language)
+    if lines and lines[0]:
+        body += " " + lines.pop(0)
+    return "\n".join([body, *lines])
+
+
 def reminder_text(event, occurrence, today, language="en"):
     """(title, body) for an occurrence that is today or still to come."""
     language = "fr" if language == "fr" else "en"
@@ -55,8 +104,7 @@ def reminder_text(event, occurrence, today, language="en"):
             body = f"{name} fête ses {_count(*since, 'fr')} {when}."
         else:
             body = f"{name} : {kind}, {when}" + (f", {_count(*since, 'fr')}." if since else ".")
-        if days:
-            body += " C'est le moment de penser au cadeau."
+        body = _with_preparation(body, event, today, days > 0, "fr")
         return (f"À préparer : {kind}" if days else f"Rappel : {kind}"), body
 
     day = f"{_MONTHS['en'][occurrence.month - 1]} {occurrence.day}"
@@ -65,6 +113,5 @@ def reminder_text(event, occurrence, today, language="en"):
         body = f"{name} turns {since[0]} {when}."
     else:
         body = f"{name}'s {kind.lower()} is {when}" + (f" ({_count(*since, 'en')})." if since else ".")
-    if days:
-        body += " Time to plan a gift."
+    body = _with_preparation(body, event, today, days > 0, "en")
     return (f"{kind} coming up" if days else f"{kind} reminder"), body

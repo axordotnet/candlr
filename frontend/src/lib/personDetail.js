@@ -11,6 +11,7 @@ import DOMPurify from "dompurify";
 import { escapeHtml, avatarHtml } from "./avatar.js";
 import { formatDate, ageLabel, dueLabel, highlightNumber } from "./dates.js";
 import { typeName } from "./eventTypes.js";
+import { initPreparation, messageHtml } from "./preparation.js";
 import { reminderLineHtml } from "./reminders.js";
 import { showToast } from "./toast.js";
 import * as m from "../paraglide/messages.js";
@@ -28,6 +29,12 @@ export function createPersonDetail({ onEditCard, onEditEvent, onAddEvent, onDele
   const detailEvents = document.getElementById("detail-events");
 
   let currentPerson = null;
+  const preparation = initPreparation({
+    giftsEl: document.getElementById("detail-gifts"),
+    eventsEl: detailEvents,
+    getPerson: () => currentPerson,
+    setPerson: (person) => (currentPerson = person),
+  });
 
   function render() {
     detailAvatarWrap.innerHTML = avatarHtml(currentPerson, "w-11 h-11 text-sm");
@@ -65,9 +72,11 @@ export function createPersonDetail({ onEditCard, onEditEvent, onAddEvent, onDele
           </div>
         </div>
         ${notesHtml ? `<div class="prose-notes text-xs text-zinc-600 dark:text-zinc-400 mt-2 pt-2 border-t">${notesHtml}</div>` : ""}
+        ${messageHtml(ev)}
       `;
       detailEvents.appendChild(row);
     }
+    preparation.render();
   }
 
   async function open(personId) {

@@ -3,7 +3,7 @@ from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Date, DateT
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .database import Base
-from .events_logic import days_since as _days_since, days_until as _days_until
+from .events_logic import days_since as _days_since, days_until as _days_until, still_ahead
 
 
 class User(Base):
@@ -246,6 +246,9 @@ class Person(Base):
         "Event", back_populates="person", cascade="all, delete-orphan", order_by="Event.month, Event.day"
     )
 
+    # selectin: one extra query for a whole list of cards, not one per card.
+    gifts = relationship("Gift", cascade="all, delete-orphan", order_by="Gift.id", lazy="selectin")
+
     @property
     def image_url(self) -> Optional[str]:
         return f"/images/{self.image_filename}" if self.image_filename else None
@@ -272,6 +275,10 @@ class Event(Base):
     # Also remind this many days before, to leave time to prepare a gift.
     # Null means no advance reminder. Independent from `notify`.
     advance_days = Column(Integer, nullable=True)
+    # What to say on the day, prepared ahead for the next occurrence only.
+    # message_date is when it was written, see message_ready.
+    message = Column(Text, nullable=True)
+    message_date = Column(Date, nullable=True)
     # Which vCard property a synced date came from ("BDAY#0", "ANNIVERSARY#0"),
     # so the next sync updates it in place. Null for dates added by hand.
     source_key = Column(String, nullable=True)
@@ -291,6 +298,15 @@ class Event(Base):
             "unit": self.event_type.unit,
         }
 
+    def still_ahead(self, since, today=None) -> bool:
+        return since is not None and still_ahead(self.month, self.day, since, today, **self.cadence)
+
+    @property
+    def message_ready(self) -> bool:
+        """False once the occurrence it was written for has gone by, so last
+        year's message is never offered again as if it were new."""
+        return bool(self.message) and self.still_ahead(self.message_date)
+
     @property
     def days_until(self) -> int:
         return _days_until(self.month, self.day, **self.cadence)
@@ -298,6 +314,24 @@ class Event(Base):
     @property
     def days_since(self) -> int:
         return _days_since(self.month, self.day, **self.cadence)
+
+
+class Gift(Base):
+    """A gift for a person: an idea, then bought, then given."""
+
+    __tablename__ = "gifts"
+
+    id = Column(Integer, primary_key=True)
+    person_id = Column(Integer, ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True)
+    idea = Column(String(200), nullable=False)
+    price_cents = Column(Integer, nullable=True)
+    link = Column(String(2000), nullable=True)
+    status = Column(String(10), nullable=False, default="idea", server_default="idea")  # idea | bought | given
+    # When the status last changed: a gift bought before last year's birthday
+    # doesn't count as ready for this one.
+    status_date = Column(Date, nullable=False)
+    given_year = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class ReminderDelivery(Base):

@@ -10,15 +10,16 @@ import io
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from pydantic import ValidationError
 from sqlalchemy.orm import Session, joinedload
 
 from .events_logic import MAX_INTERVAL, UNITS, start_year_problem
-from .models import Event, EventType, Person
-from .schemas import MAX_ADVANCE_DAYS, EventInput
+from .events_logic import _today
+from .models import Event, EventType, Gift, Person
+from .schemas import MAX_ADVANCE_DAYS, MAX_MESSAGE_LENGTH, EventInput, GiftInput
 
 CSV_COLUMNS = ["name", "type", "month", "day", "year", "notes", "notify", "address", "advance_days"]
 MAX_NAME_LENGTH = 100
@@ -44,6 +45,8 @@ class ParsedEvent:
     notes: Optional[str]
     notify: bool
     advance_days: Optional[int] = None
+    message: Optional[str] = None
+    message_date: Optional[date] = None
     # Which vCard property the date came from (CardDAV sync only).
     source_key: Optional[str] = None
 
@@ -57,6 +60,8 @@ class ParsedFile:
     # Cadence (interval, unit) for event types a JSON file defines, keyed by
     # lowercased name. Only used when the import has to create the type.
     type_cadences: dict[str, tuple[int, str]] = field(default_factory=dict)
+    # Gifts per card, same keys (JSON only).
+    gifts: dict[str, list[Gift]] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     skipped: int = 0
 
@@ -111,8 +116,21 @@ def export_json(people: list[Person], event_types: list[EventType]) -> str:
                         "notes": event.notes,
                         "notify": event.notify,
                         "advance_days": event.advance_days,
+                        "message": event.message,
+                        "message_date": event.message_date.isoformat() if event.message_date else None,
                     }
                     for event in person.events
+                ],
+                "gifts": [
+                    {
+                        "idea": gift.idea,
+                        "price_cents": gift.price_cents,
+                        "link": gift.link,
+                        "status": gift.status,
+                        "status_date": gift.status_date.isoformat(),
+                        "given_year": gift.given_year,
+                    }
+                    for gift in person.gifts
                 ],
             }
             for person in people
@@ -208,6 +226,28 @@ def _build_event(type_name, month, day, year, notes, notify, advance_days=None) 
     return ParsedEvent(type_name, month, day, year, notes, _parse_bool(notify), _parse_advance_days(advance_days))
 
 
+def _parse_day(value) -> date:
+    """A day written by an export, or today when there is none."""
+    if value is None:
+        return _today()
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"unrecognized date {value!r}") from None
+
+
+def _build_gift(entry) -> Gift:
+    if not isinstance(entry, dict):
+        raise ValueError("expected an object")
+    try:
+        data = GiftInput(**{key: entry.get(key) for key in GiftInput.model_fields if entry.get(key) is not None})
+    except ValidationError as e:
+        first = e.errors()[0]
+        raise ValueError(f"gift {'.'.join(map(str, first['loc']))}: {first['msg'].removeprefix('Value error, ')}") from None
+    given_year = data.given_year if data.status == "given" else None
+    return Gift(**data.model_dump(exclude={"given_year"}), given_year=given_year, status_date=_parse_day(entry.get("status_date")))
+
+
 def _split_date(value: str) -> tuple[str, str, Optional[str]]:
     text = value.strip()
     match = _DATE_RE.match(text[2:] if text.startswith("--") else text)
@@ -296,19 +336,26 @@ def parse_json(text: str) -> ParsedFile:
             try:
                 if not isinstance(event, dict):
                     raise ValueError("expected an object")
-                parsed.add(
-                    name,
-                    _build_event(
-                        event.get("type"),
-                        event.get("month"),
-                        event.get("day"),
-                        event.get("year"),
-                        event.get("notes"),
-                        event.get("notify"),
-                        event.get("advance_days"),
-                    ),
+                message = _clean_text(event.get("message"), MAX_MESSAGE_LENGTH, "message")
+                message_date = _parse_day(event.get("message_date")) if message else None
+                parsed_event = _build_event(
+                    event.get("type"),
+                    event.get("month"),
+                    event.get("day"),
+                    event.get("year"),
+                    event.get("notes"),
+                    event.get("notify"),
+                    event.get("advance_days"),
                 )
+                parsed_event.message, parsed_event.message_date = message, message_date
+                parsed.add(name, parsed_event)
                 parsed.add_address(name, address)
+            except ValueError as e:
+                parsed.reject(f"{label}: {e}")
+        gifts = person.get("gifts")
+        for entry in gifts if isinstance(gifts, list) else []:
+            try:
+                parsed.gifts.setdefault(name.lower(), []).append(_build_gift(entry))
             except ValueError as e:
                 parsed.reject(f"{label}: {e}")
     return parsed
@@ -545,9 +592,17 @@ def apply_import(db: Session, user_id: int, parsed: ParsedFile) -> ImportResult:
                     notes=event.notes,
                     notify=event.notify,
                     advance_days=event.advance_days,
+                    message=event.message,
+                    message_date=event.message_date,
                 )
             )
             result.events_added += 1
+        if person:
+            known = {(gift.idea.lower(), gift.given_year) for gift in person.gifts}
+            for gift in parsed.gifts.get(key, []):
+                if (gift.idea.lower(), gift.given_year) not in known:
+                    known.add((gift.idea.lower(), gift.given_year))
+                    person.gifts.append(gift)
         if person and not created:
             fill_address(person, key)
         if created:
