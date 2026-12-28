@@ -1,7 +1,8 @@
 import calendar
+import re
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 from typing import Annotated, Optional, Literal, Union
-from datetime import datetime
+from datetime import date, datetime
 
 from .events_logic import MAX_INTERVAL
 
@@ -213,8 +214,63 @@ class EventOut(BaseModel):
     notes: Optional[str]
     notify: bool
     advance_days: Optional[int] = None
+    message: Optional[str] = None
+    message_date: Optional[date] = None
+    message_ready: bool = False
     days_until: int
     days_since: int
+
+    model_config = {"from_attributes": True}
+
+
+# Short enough for every notification service with the reminder around it.
+MAX_MESSAGE_LENGTH = 1000
+
+
+class MessageInput(BaseModel):
+    message: Optional[str] = Field(default=None, max_length=MAX_MESSAGE_LENGTH)
+
+    @field_validator("message")
+    @classmethod
+    def _strip(cls, value):
+        return (value or "").strip() or None
+
+
+class GiftInput(BaseModel):
+    idea: str = Field(min_length=1, max_length=200)
+    price_cents: Optional[int] = Field(default=None, ge=0, le=100_000_000)
+    link: Optional[str] = Field(default=None, max_length=2000)
+    status: Literal["idea", "bought", "given"] = "idea"
+    # Only kept for a given gift, where it defaults to this year.
+    given_year: Optional[int] = Field(default=None, ge=1900, le=2100)
+
+    @field_validator("idea")
+    @classmethod
+    def _one_line(cls, value):
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Name must not be blank")
+        return value
+
+    @field_validator("link")
+    @classmethod
+    def _web_link(cls, value):
+        value = (value or "").strip()
+        if not value:
+            return None
+        # Rendered as a link, so nothing but the web: no javascript: or data:.
+        if not re.fullmatch(r"https?://[^\s<>\"]+", value, re.I):
+            raise ValueError("The link must start with http:// or https://")
+        return value
+
+
+class GiftOut(BaseModel):
+    id: int
+    idea: str
+    price_cents: Optional[int]
+    link: Optional[str]
+    status: str
+    given_year: Optional[int]
 
     model_config = {"from_attributes": True}
 
@@ -274,6 +330,7 @@ class PersonOut(BaseModel):
     # "carddav" for a card kept in sync with an address book, else null.
     source: Optional[str] = None
     events: list[EventOut]
+    gifts: list[GiftOut] = []
 
     model_config = {"from_attributes": True}
 

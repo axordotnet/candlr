@@ -11,7 +11,17 @@ export type EventOut = {
   notes: string | null;
   notify: boolean;
   advance_days: number | null;
+  message: string | null;
+  message_ready: boolean;
   days_until: number;
   days_since: number;
 };
-export type Person = { id: number; name: string; address?: string | null; image_url: string | null; source?: string | null; events: EventOut[] };
+export type Gift = {
+  id: number;
+  idea: string;
+  price_cents: number | null;
+  link: string | null;
+  status: "idea" | "bought" | "given";
+  given_year: number | null;
+};
+export type Person = { id: number; name: string; address?: string | null; image_url: string | null; source?: string | null; events: EventOut[]; gifts: Gift[] };

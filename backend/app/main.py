@@ -9,6 +9,7 @@ from .limiter import limiter
 from .device_name import set_user_agent, reset_user_agent
 from .routers import two_factor
 from .routers import client, card_shares
+from .routers import preparation
 from .routers import auth, oidc, notifications, event_types, people, data, calendar_feed, shares, carddav, settings as settings_router
 
 docs_url = "/docs" if settings.docs_enabled else None
@@ -56,6 +57,7 @@ app.include_router(oidc.router)
 app.include_router(notifications.router)
 app.include_router(event_types.router)
 app.include_router(people.router)
+app.include_router(preparation.router)
 app.include_router(data.router)
 app.include_router(calendar_feed.router)
 app.include_router(shares.router)
