@@ -568,5 +568,16 @@
   "message_write": "+ Prepara un messaggio",
   "message_hint": "Incluso nel tuo promemoria di quel giorno, da copiare. Candlr non lo invia a nessun altro.",
   "message_previous": "Messaggio precedente, non più inviato:",
-  "message_copy_failed": "Impossibile copiare, seleziona il testo"
+  "message_copy_failed": "Impossibile copiare, seleziona il testo",
+  "groups_name": "Gruppo",
+  "groups_in": "Gruppo: {name}",
+  "groups_add": "+ Metti in un gruppo",
+  "groups_none": "Senza gruppo",
+  "groups_all": "Tutti",
+  "groups_filter": "Filtra per gruppo",
+  "groups_family": "Famiglia",
+  "groups_friends": "Amici",
+  "groups_acquaintances": "Conoscenti",
+  "groups_bulk_message": "Per {cards}. Lascia vuoto per togliere il gruppo.",
+  "groups_bulk_done": "Gruppo aggiornato per {cards}"
 }

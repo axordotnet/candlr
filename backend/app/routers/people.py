@@ -18,6 +18,7 @@ from ..schemas import (
     BulkResult,
     CardSave,
     EventInput,
+    GroupInput,
     ImageUrlRequest,
     PersonCreate,
     PersonOut,
@@ -50,6 +51,15 @@ def _get_person(db: Session, user_id: int, person_id: int) -> Person:
     if not person:
         raise HTTPException(status_code=404, detail="Person not found")
     return person
+
+
+def known_group(db: Session, user_id: int, name: str | None) -> str | None:
+    """The spelling already in use, so "famille" joins "Famille"."""
+    if not name:
+        return None
+    # Compared here because SQLite only lowercases ASCII.
+    in_use = db.query(Person.group_name).filter(Person.user_id == user_id, Person.group_name.isnot(None)).distinct()
+    return next((row.group_name for row in in_use if row.group_name.lower() == name.lower()), name)
 
 
 def _get_event(db: Session, user_id: int, event_id: int) -> Event:
@@ -179,6 +189,13 @@ def bulk_people(data: BulkRequest, current_user: User = Depends(get_current_user
         db.commit()
         return BulkResult(people=len(changed_people), dates=changed_dates)
 
+    if data.action == "set_group":
+        group_name = known_group(db, current_user.id, data.group_name)
+        for person in people:
+            person.group_name = group_name
+        db.commit()
+        return BulkResult(people=len(people), dates=0)
+
     dates = 0
     for person in people:
         for event in person.events:
@@ -227,6 +244,22 @@ def update_person(
     person.name = data.name.strip()
     if "address" in data.model_fields_set:
         person.address = data.address
+    db.commit()
+    return _get_person(db, current_user.id, person_id)
+
+
+@router.get("/groups", response_model=list[str])
+def list_groups(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.query(Person.group_name).filter(Person.user_id == current_user.id, Person.group_name.isnot(None))
+    return sorted((row.group_name for row in rows.distinct()), key=str.lower)
+
+
+@router.put("/people/{person_id}/group", response_model=PersonOut)
+def set_person_group(
+    person_id: int, data: GroupInput, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    person = _get_person(db, current_user.id, person_id)
+    person.group_name = known_group(db, current_user.id, data.group_name)
     db.commit()
     return _get_person(db, current_user.id, person_id)
 

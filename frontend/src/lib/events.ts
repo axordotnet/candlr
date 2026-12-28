@@ -24,4 +24,4 @@ export type Gift = {
   status: "idea" | "bought" | "given";
   given_year: number | null;
 };
-export type Person = { id: number; name: string; address?: string | null; image_url: string | null; source?: string | null; events: EventOut[]; gifts: Gift[] };
+export type Person = { id: number; name: string; address?: string | null; image_url: string | null; group_name: string | null; source?: string | null; events: EventOut[]; gifts: Gift[] };

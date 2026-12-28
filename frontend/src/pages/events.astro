@@ -74,6 +74,8 @@ const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
 
     <p id="search-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
 
+    <div id="group-filter" class="hidden flex gap-2 overflow-x-auto pb-2 mb-4" role="group" aria-label={m.groups_filter()}></div>
+
     <div id="empty-state" class="hidden card p-10 text-center">
       <p class="text-sm text-zinc-600 dark:text-zinc-300 mb-4">{m.events_empty()}</p>
       <button class="btn-primary" id="empty-add-date-btn">{m.events_add()}</button>
@@ -101,8 +103,9 @@ const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
           <span class="hidden sm:inline">{m.events_cancel()}</span>
         </button>
       </div>
-      <div class="grid grid-cols-3 gap-1.5 sm:contents">
+      <div class="grid grid-cols-2 gap-1.5 sm:contents">
         <button id="bulk-type-btn" type="button" class="btn-secondary text-sm px-2 sm:px-3 py-2 sm:order-3 whitespace-nowrap" disabled>{m.events_change_type()}</button>
+        <button id="bulk-group-btn" type="button" class="btn-secondary text-sm px-2 sm:px-3 py-2 sm:order-3" disabled>{m.groups_name()}</button>
         <button id="bulk-notify-btn" type="button" class="btn-secondary text-sm px-2 sm:px-3 py-2 sm:order-3" disabled>{m.events_reminders()}</button>
 <DemoLock>
         <button id="bulk-delete-btn" type="button" class="btn-secondary text-sm px-2 sm:px-3 py-2 sm:order-3 text-red-600 dark:text-red-400" disabled>{m.events_delete()}</button>
@@ -115,13 +118,15 @@ const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
     <div id="bulk-toast-text" class="card shadow-lg text-sm px-4 py-2.5" role="status"></div>
   </div>
 
-  <!-- Bulk action dialog: one modal, three panes (type / reminders / delete) -->
+  <!-- Bulk action dialog: one modal, four panes (type / group / reminders / delete) -->
   <div id="bulk-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
     <div class="bulk-backdrop absolute inset-0 bg-black/40"></div>
     <div class="relative card p-6 w-full max-w-sm">
       <h2 id="bulk-title" class="text-base font-semibold mb-1.5"></h2>
       <p id="bulk-message" class="text-sm text-zinc-600 dark:text-zinc-300 mb-4"></p>
       <div id="bulk-error" class="hidden bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 text-sm px-3.5 py-2.5 rounded-lg mb-4"></div>
+
+      <div id="bulk-pane-group" class="hidden mb-4"></div>
 
       <div id="bulk-pane-type" class="hidden space-y-3 mb-4">
         <div>
@@ -142,6 +147,7 @@ const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
         <button type="button" class="bulk-cancel btn-secondary">{m.events_cancel()}</button>
         <button id="bulk-notify-off-btn" type="button" class="hidden btn-secondary">{m.events_turn_off()}</button>
         <button id="bulk-notify-on-btn" type="button" class="hidden btn-primary">{m.events_turn_on()}</button>
+        <button id="bulk-group-confirm-btn" type="button" class="hidden btn-primary">{m.events_save()}</button>
         <button id="bulk-type-confirm-btn" type="button" class="hidden btn-primary">{m.events_change_type()}</button>
         <button id="bulk-delete-confirm-btn" type="button" class="hidden text-sm font-medium px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-white transition-colors disabled:opacity-50">{m.events_delete()}</button>
       </div>
@@ -299,6 +305,7 @@ const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
     import { createPersonDetail } from "../lib/personDetail.js";
     import { escapeHtml, avatarHtml } from "../lib/avatar.js";
     import { ageLabel, cadenceLabel, dueLabel, highlightNumber, isYearly, needsStartYear } from "../lib/dates.js";
+import { chipClass, fillGroupPicker, groupNames } from "../lib/groups.js";
 import { cardBellHtml } from "../lib/reminders.js";
     import { typeName } from "../lib/eventTypes.js";
     import { lockScroll, unlockScroll } from "../lib/scrollLock.js";
@@ -345,6 +352,34 @@ import { cardBellHtml } from "../lib/reminders.js";
     const searchStatus = document.getElementById("search-status");
     const noResults = document.getElementById("no-results");
 
+    // ── Group filter ── null shows everyone, "" the cards without a group.
+    const groupFilter = document.getElementById("group-filter");
+    let currentGroup = null;
+
+    function renderGroupFilter() {
+      const names = groupNames(people);
+      const choices = [[null, m.groups_all()], ...names.map((name) => [name, name])];
+      if (people.some((person) => !person.group_name)) choices.push(["", m.groups_none()]);
+      // The last card may just have left the group on screen.
+      if (!names.length || !choices.some(([value]) => value === currentGroup)) currentGroup = null;
+      groupFilter.classList.toggle("hidden", !names.length);
+      const { scrollLeft } = groupFilter;
+      groupFilter.replaceChildren(...choices.map(([value, label]) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.textContent = label;
+        chip.className = chipClass(value === currentGroup);
+        chip.setAttribute("aria-pressed", String(value === currentGroup));
+        chip.addEventListener("click", () => {
+          currentGroup = value;
+          renderCards();
+          groupFilter.querySelector("[aria-pressed=true]")?.focus();
+        });
+        return chip;
+      }));
+      groupFilter.scrollLeft = scrollLeft;
+    }
+
     function soonestEvent(person) {
       if (!person.events?.length) return null;
       return person.events.reduce((a, b) => (b.days_until < a.days_until ? b : a), person.events[0]);
@@ -353,8 +388,10 @@ import { cardBellHtml } from "../lib/reminders.js";
     // ── Card grid ──
     function renderCards() {
       const query = searchInput.value.trim().toLocaleLowerCase();
-      const visiblePeople = people.filter((person) => person.name.toLocaleLowerCase().includes(query));
-      // Only ever act on cards that are on screen: a search must not leave
+      renderGroupFilter();
+      const visiblePeople = people.filter((person) =>
+        person.name.toLocaleLowerCase().includes(query) && (currentGroup === null || (person.group_name ?? "") === currentGroup));
+      // Only ever act on cards that are on screen: a search or a group must not leave
       // hidden cards selected for a bulk delete.
       const visibleIds = new Set(visiblePeople.map((person) => person.id));
       for (const id of selected) if (!visibleIds.has(id)) selected.delete(id);
@@ -450,7 +487,7 @@ import { cardBellHtml } from "../lib/reminders.js";
     const bulkBar = document.getElementById("bulk-bar");
     const bulkCount = document.getElementById("bulk-count");
     const bulkAllBtn = document.getElementById("bulk-all-btn");
-    const bulkActionBtns = ["bulk-type-btn", "bulk-notify-btn", "bulk-delete-btn"].map((id) => document.getElementById(id));
+    const bulkActionBtns = ["bulk-type-btn", "bulk-group-btn", "bulk-notify-btn", "bulk-delete-btn"].map((id) => document.getElementById(id));
     const bulkToast = document.getElementById("bulk-toast");
     const bulkToastText = document.getElementById("bulk-toast-text");
     const bulkModal = document.getElementById("bulk-modal");
@@ -464,7 +501,9 @@ import { cardBellHtml } from "../lib/reminders.js";
     const bulkNotifyOffBtn = document.getElementById("bulk-notify-off-btn");
     const bulkTypeConfirmBtn = document.getElementById("bulk-type-confirm-btn");
     const bulkDeleteConfirmBtn = document.getElementById("bulk-delete-confirm-btn");
-    const bulkPaneButtons = [bulkNotifyOnBtn, bulkNotifyOffBtn, bulkTypeConfirmBtn, bulkDeleteConfirmBtn];
+    const bulkGroupPane = document.getElementById("bulk-pane-group");
+    const bulkGroupConfirmBtn = document.getElementById("bulk-group-confirm-btn");
+    const bulkPaneButtons = [bulkGroupConfirmBtn, bulkNotifyOnBtn, bulkNotifyOffBtn, bulkTypeConfirmBtn, bulkDeleteConfirmBtn];
 
     function cardsText(n) {
       return n === 1 ? m.events_cards_one({ count: n }) : m.events_cards_other({ count: n });
@@ -537,6 +576,7 @@ import { cardBellHtml } from "../lib/reminders.js";
       const cards = cardsText(count);
       bulkError.classList.add("hidden");
       bulkTypePane.classList.toggle("hidden", pane !== "type");
+      bulkGroupPane.classList.toggle("hidden", pane !== "group");
       for (const button of bulkPaneButtons) button.classList.add("hidden");
 
       if (pane === "type") {
@@ -545,6 +585,11 @@ import { cardBellHtml } from "../lib/reminders.js";
         bulkFromType.value = String(eventTypes[0]?.id ?? "");
         bulkToType.value = String((eventTypes[1] ?? eventTypes[0])?.id ?? "");
         bulkTypeConfirmBtn.classList.remove("hidden");
+      } else if (pane === "group") {
+        bulkTitle.textContent = m.groups_name();
+        bulkMessage.textContent = m.groups_bulk_message({ cards });
+        fillGroupPicker(bulkGroupPane, groupNames(people), currentGroup);
+        bulkGroupConfirmBtn.classList.remove("hidden");
       } else if (pane === "notify") {
         bulkTitle.textContent = m.events_reminders();
         bulkMessage.textContent = m.events_bulk_notify_message({ cards });
@@ -589,6 +634,7 @@ import { cardBellHtml } from "../lib/reminders.js";
     }
 
     document.getElementById("bulk-type-btn").addEventListener("click", () => openBulkModal("type"));
+    document.getElementById("bulk-group-btn").addEventListener("click", () => openBulkModal("group"));
     document.getElementById("bulk-notify-btn").addEventListener("click", () => openBulkModal("notify"));
     document.getElementById("bulk-delete-btn").addEventListener("click", () => openBulkModal("delete"));
     bulkModal.querySelectorAll(".bulk-cancel").forEach((el) => el.addEventListener("click", closeBulkModal));
@@ -600,6 +646,10 @@ import { cardBellHtml } from "../lib/reminders.js";
         bulkTypeConfirmBtn,
         (r) => (r.dates ? m.events_bulk_changed({ dates: datesText(r.dates), cards: cardsText(r.people) }) : m.events_bulk_none()),
       ),
+    );
+    bulkGroupConfirmBtn.addEventListener("click", () =>
+      runBulk({ action: "set_group", group_name: bulkGroupPane.querySelector("input").value }, bulkGroupConfirmBtn, (r) =>
+        m.groups_bulk_done({ cards: cardsText(r.people) })),
     );
     bulkNotifyOnBtn.addEventListener("click", () =>
       runBulk({ action: "set_notify", notify: true }, bulkNotifyOnBtn, (r) => m.events_bulk_reminders_on({ dates: datesText(r.dates) })),
@@ -1006,6 +1056,7 @@ import { cardBellHtml } from "../lib/reminders.js";
       onAddEvent: (personId) => openFormModal("add-event", { personId }),
       onDeleteEvent: () => refreshPeople(),
       onDeletePerson: () => refreshPeople(),
+      onChangeGroup: () => refreshPeople(),
     });
 
     // Dashboard and calendar links share the same editing UI here: ?open=

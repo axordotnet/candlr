@@ -322,11 +322,26 @@ class CardSave(BaseModel):
         return value
 
 
+MAX_GROUP_LENGTH = 50
+
+
+def _clean_group(value: Optional[str]) -> Optional[str]:
+    return " ".join((value or "").split()) or None
+
+
+class GroupInput(BaseModel):
+    """Null or blank takes the card out of its group."""
+    group_name: Optional[str] = Field(default=None, max_length=MAX_GROUP_LENGTH)
+
+    _clean = field_validator("group_name")(_clean_group)
+
+
 class PersonOut(BaseModel):
     id: int
     name: str
     address: Optional[str] = None
     image_url: Optional[str]
+    group_name: Optional[str] = None
     # "carddav" for a card kept in sync with an address book, else null.
     source: Optional[str] = None
     events: list[EventOut]
@@ -365,7 +380,12 @@ class BulkSetNotify(BaseModel):
     notify: bool
 
 
-BulkRequest = Annotated[Union[BulkDelete, BulkSetType, BulkSetNotify], Field(discriminator="action")]
+class BulkSetGroup(GroupInput):
+    action: Literal["set_group"]
+    ids: BulkIds
+
+
+BulkRequest = Annotated[Union[BulkDelete, BulkSetType, BulkSetNotify, BulkSetGroup], Field(discriminator="action")]
 
 
 class BulkResult(BaseModel):

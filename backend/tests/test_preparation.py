@@ -154,6 +154,37 @@ class PreparationTests(unittest.TestCase):
         res = self.client.post("/data/import", files={"file": ("a.json", json.dumps(bad))}).json()
         self.assertEqual((res["events_added"], res["invalid_rows"]), (1, 2))
 
+    def test_groups_reuse_the_spelling_in_use(self):
+        self.client.post("/people", json={"name": "Bob", "event": {"event_type_id": 1, "month": 2, "day": 3, "year_known": False}})
+        self.assertEqual(self.client.put("/people/1/group", json={"group_name": "  Équipe  A "}).json()["group_name"], "Équipe A")
+        bulk = {"action": "set_group", "ids": [2, 99], "group_name": "équipe a"}
+        self.assertEqual(self.client.post("/people/bulk", json=bulk).json(), {"people": 1, "dates": 0})
+        self.assertEqual({p["group_name"] for p in self.client.get("/people").json()}, {"Équipe A"})
+        self.assertEqual(self.client.get("/groups").json(), ["Équipe A"])
+        self.client.post("/people/bulk", json={**bulk, "ids": [1, 2], "group_name": " "})
+        self.assertEqual(self.client.get("/groups").json(), [])
+
+    def test_groups_are_private_to_their_owner(self):
+        self.client.put("/people/1/group", json={"group_name": "Famille"})
+        self.user_id = 2
+        self.assertEqual(self.client.get("/groups").json(), [])
+        self.assertEqual(self.client.put("/people/1/group", json={"group_name": "x"}).status_code, 404)
+        self.client.post("/people/bulk", json={"action": "set_group", "ids": [1], "group_name": "x"})
+        self.user_id = 1
+        self.assertEqual(self.client.get("/people/1").json()["group_name"], "Famille")
+
+    def test_groups_survive_card_edits_and_both_export_formats(self):
+        self.client.put("/people/1/group", json={"group_name": "Famille"})
+        event = {"id": 1, "event_type_id": 1, "month": 1, "day": 6, "year": 1997}
+        self.assertEqual(self.client.put("/cards/1", json={"name": "Zoé", "events": [event]}).json()["group_name"], "Famille")
+        files = {kind: self.client.get(f"/data/export?format={kind}").content for kind in ("json", "csv")}
+        self.user_id = 2
+        for kind, content in files.items():
+            self.client.post("/data/import", files={"file": (f"a.{kind}", content)})
+            card = self.client.get("/people").json()[0]
+            self.assertEqual(card["group_name"], "Famille", kind)
+            self.client.delete(f"/people/{card['id']}")
+
     def test_card_shares_do_not_carry_the_preparation(self):
         fields = set(card_shares.CardShareOut.model_json_schema()["$defs"]["CardShareEventOut"]["properties"])
         self.assertFalse(fields & {"message", "gifts"})

@@ -11,6 +11,7 @@ import DOMPurify from "dompurify";
 import { escapeHtml, avatarHtml } from "./avatar.js";
 import { formatDate, ageLabel, dueLabel, highlightNumber } from "./dates.js";
 import { typeName } from "./eventTypes.js";
+import { fillGroupPicker } from "./groups.js";
 import { initPreparation, messageHtml } from "./preparation.js";
 import { reminderLineHtml } from "./reminders.js";
 import { showToast } from "./toast.js";
@@ -20,7 +21,7 @@ import { lockScroll, unlockScroll } from "./scrollLock.js";
 
 marked.setOptions({ breaks: true });
 
-export function createPersonDetail({ onEditCard, onEditEvent, onAddEvent, onDeleteEvent, onDeletePerson }) {
+export function createPersonDetail({ onEditCard, onEditEvent, onAddEvent, onDeleteEvent, onDeletePerson, onChangeGroup }) {
   const detailModal = document.getElementById("detail-modal");
   const detailAvatarWrap = document.getElementById("detail-avatar-wrap");
   const detailName = document.getElementById("detail-name");
@@ -36,12 +37,61 @@ export function createPersonDetail({ onEditCard, onEditEvent, onAddEvent, onDele
     setPerson: (person) => (currentPerson = person),
   });
 
+  // ── Group ──
+  const groupBtn = document.getElementById("detail-group-btn");
+  const groupForm = document.getElementById("detail-group-form");
+  const groupSave = document.getElementById("detail-group-save");
+
+  function closeGroupForm() {
+    groupForm.classList.add("hidden");
+    groupBtn.classList.remove("hidden");
+    groupBtn.setAttribute("aria-expanded", "false");
+  }
+  groupBtn.addEventListener("click", async () => {
+    const person = currentPerson;
+    const names = await fetch("/api/groups").then((res) => (res.ok ? res.json() : [])).catch(() => []);
+    if (currentPerson !== person) return;
+    const input = fillGroupPicker(document.getElementById("detail-group-picker"), names, person.group_name);
+    groupForm.classList.remove("hidden");
+    groupBtn.classList.add("hidden");
+    groupBtn.setAttribute("aria-expanded", "true");
+    input.focus();
+  });
+  document.getElementById("detail-group-cancel").addEventListener("click", closeGroupForm);
+  groupForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const personId = currentPerson.id;
+    groupSave.disabled = true;
+    try {
+      const res = await fetch(`/api/people/${personId}/group`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ group_name: groupForm.querySelector("input").value }),
+      });
+      if (!res.ok) throw new Error(errorDetail(await res.text(), m.common_something_went_wrong(), { group_name: m.groups_name() }));
+      const person = await res.json();
+      if (currentPerson?.id === personId) {
+        currentPerson = person;
+        groupBtn.textContent = person.group_name ? m.groups_in({ name: person.group_name }) : m.groups_add();
+        closeGroupForm();
+      }
+      await onChangeGroup?.(person);
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      groupSave.disabled = false;
+    }
+  });
+
   function render() {
     detailAvatarWrap.innerHTML = avatarHtml(currentPerson, "w-11 h-11 text-sm");
     detailName.textContent = currentPerson.name;
     detailAddress.textContent = currentPerson.address ?? "";
     detailAddress.classList.toggle("hidden", !currentPerson.address);
     detailSynced.classList.toggle("hidden", !currentPerson.source);
+
+    closeGroupForm();
+    groupBtn.textContent = currentPerson.group_name ? m.groups_in({ name: currentPerson.group_name }) : m.groups_add();
 
     detailEvents.innerHTML = "";
     const sorted = [...currentPerson.events].sort((a, b) => a.days_until - b.days_until);

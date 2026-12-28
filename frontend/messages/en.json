@@ -568,5 +568,16 @@
   "message_write": "+ Prepare a message",
   "message_hint": "Included in your reminder on the day, for you to copy. Candlr never sends it to anyone else.",
   "message_previous": "Previous message, no longer sent:",
-  "message_copy_failed": "Could not copy, select the text instead"
+  "message_copy_failed": "Could not copy, select the text instead",
+  "groups_name": "Group",
+  "groups_in": "Group: {name}",
+  "groups_add": "+ Put in a group",
+  "groups_none": "No group",
+  "groups_all": "All",
+  "groups_filter": "Filter by group",
+  "groups_family": "Family",
+  "groups_friends": "Friends",
+  "groups_acquaintances": "Acquaintances",
+  "groups_bulk_message": "For {cards}. Leave it empty to take them out of their group.",
+  "groups_bulk_done": "Group updated for {cards}"
 }
